@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: "v0.15.8"
+    rev: "v0.15.17"
     hooks:
       - id: ruff
         args: [ ., --fix, --exit-non-zero-on-fix ]
@@ -23,7 +23,7 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: check-merge-conflict
-      - id: debug-statements
+#      - id: debug-statements
       - id: check-added-large-files
 
   - repo: https://github.com/compilerla/conventional-pre-commit

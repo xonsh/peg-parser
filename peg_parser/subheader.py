@@ -984,7 +984,7 @@ class Parser:
         path: Path,
         py_version: tuple[int, ...] | None = None,
         verbose: bool = False,
-        # use_rust_tokenizer=False,
+        use_rust_tokenizer: bool = False,
     ) -> ast.Module | Node | None:
         """Parse a file or string."""
         with open(path) as f:
@@ -992,7 +992,7 @@ class Parser:
                 f.readline,
                 verbose=verbose,
                 path=str(path),
-                # use_rust_tokenizer=use_rust_tokenizer
+                use_rust_tokenizer=use_rust_tokenizer,
             )
             parser = cls(
                 tokenizer,
@@ -1009,7 +1009,7 @@ class Parser:
         mode: Literal["eval", "exec"] = "eval",
         py_version: tuple[int, ...] | None = None,
         verbose: bool = False,
-        # use_rust_tokenizer=False,
+        use_rust_tokenizer: bool = False,
     ) -> Any:
         """Parse a string."""
         import io
@@ -1017,7 +1017,7 @@ class Parser:
         tokenizer = Tokenizer(
             io.StringIO(source).readline,
             verbose=verbose,
-            # use_rust_tokenizer=use_rust_tokenizer
+            use_rust_tokenizer=use_rust_tokenizer,
         )
         parser = cls(tokenizer, verbose=verbose, py_version=py_version)
         return parser.parse(mode if mode == "eval" else "file")

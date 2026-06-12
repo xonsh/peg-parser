@@ -46,6 +46,7 @@ class Tokenizer:
         *,
         path: str = "",
         verbose: bool = False,
+        use_rust_tokenizer: bool = False,
     ):
         self._tokens: list[TokenInfo] = []
         self._index = Mark(0)
@@ -57,8 +58,14 @@ class Tokenizer:
         self._proc_macro = False
 
         self._raw_index = 0
-        self.new_tok = TokenInfo
-        self.tok_cls = TokenInfo
+        if use_rust_tokenizer:
+            import winnow_parser as wp
+
+            self.new_tok = wp.TokInfo
+            self.tok_cls = wp.TokInfo
+        else:
+            self.new_tok = TokenInfo
+            self.tok_cls = TokenInfo
 
         # Read all source and tokenize
         source = ""
@@ -69,10 +76,12 @@ class Tokenizer:
             source += line
             self._lines[len(self._lines) + 1] = line
 
-        # if use_rust_tokenizer:
-        #     self._raw_tokens = rs_tokenize(source)
-        # else:
-        self._raw_tokens = list(generate_tokens(source))
+        if use_rust_tokenizer:
+            import winnow_parser as wp
+
+            self._raw_tokens = wp.tokenize(source)
+        else:
+            self._raw_tokens = list(generate_tokens(source))
 
         self._end_parens: Final = {
             ")": "(",
