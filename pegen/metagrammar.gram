@@ -74,7 +74,7 @@ rulename[RuleName]:
 
 # In the future this may return something more complicated
 memoflag[str]:
-    | '(' "memo" ')' { "memo" }
+    | '(' a=NAME ')' { a.string }
 
 alts[Rhs]:
     | alt "|" alts { Rhs([alt] + alts.alts)}

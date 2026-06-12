@@ -766,10 +766,9 @@ comma_expression[ast.expr]: ',' c=expression { c }
 expression[ast.expr](memo):
     | invalid_expression
     | invalid_legacy_expression
-    | a=disjunction 'if' b=disjunction 'else' c=expression {
-        ast.IfExp(body=a, test=b, orelse=c, LOCATIONS)
-     }
-    | disjunction
+    | a=disjunction b=['if' c=disjunction 'else' d=expression { (c, d) }] {
+        ast.IfExp(body=a, test=b[0], orelse=b[1], LOCATIONS) if b else a
+      }
     | lambdef
 
 yield_expr:
@@ -777,10 +776,9 @@ yield_expr:
     | 'yield' a=[star_expressions] { ast.Yield(value=a, LOCATIONS) }
 
 star_expressions[ast.expr]:
-    | a=star_expression b=(comma_star_expr)+ [','] {
-        ast.Tuple(elts=[a] + b, ctx=Load, LOCATIONS) }
-    | a=star_expression ',' { ast.Tuple(elts=[a], ctx=Load, LOCATIONS) }
-    | star_expression
+    | a=star_expression b=[',' c=[','.star_expression+] { c or [] }] {
+        ast.Tuple(elts=[a] + b, ctx=Load, LOCATIONS) if b is not None else a
+      }
 
 comma_star_expr[ast.expr]: ',' c=star_expression { c }
 
@@ -816,15 +814,13 @@ named_expression[ast.expr]:
     | a=expression !':=' { a }
 
 disjunction[ast.expr] (memo):
-    | a=conjunction b=(disjunction_part)+ { ast.BoolOp(op=ast.Or(), values=[a] + b, LOCATIONS) }
-    | conjunction
+    | a=conjunction b=(disjunction_part)* { ast.BoolOp(op=ast.Or(), values=[a] + b, LOCATIONS) if b else a }
 
 disjunction_part[ast.expr]:
     | ('or' | '||') c=conjunction { c }
 
 conjunction[ast.expr] (memo):
-    | a=inversion b=conjunction_part+ { ast.BoolOp(op=ast.And(), values=[a] + b, LOCATIONS) }
-    | inversion
+    | a=inversion b=conjunction_part* { ast.BoolOp(op=ast.And(), values=[a] + b, LOCATIONS) if b else a }
 
 conjunction_part[ast.expr]:
     | ('and' | '&&' ) c=inversion { c }
@@ -837,10 +833,9 @@ inversion[ast.expr] (memo):
 # ---------------------
 
 comparison[ast.expr]:
-    | a=bitwise_or b=compare_op_bitwise_or_pair+ {
-        ast.Compare(left=a, ops=self.get_comparison_ops(b), comparators=self.get_comparators(b), LOCATIONS)
+    | a=bitwise_or b=compare_op_bitwise_or_pair* {
+        ast.Compare(left=a, ops=self.get_comparison_ops(b), comparators=self.get_comparators(b), LOCATIONS) if b else a
      }
-    | bitwise_or
 
 # Make a tuple of operator and comparator
 compare_op_bitwise_or_pair[tuple[ast.cmpop, ast.expr]]:
@@ -871,37 +866,25 @@ is_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'is' a=bitwise_or { (ast.Is(), a) }
 # Logical operators
 # -----------------
 
-bitwise_or[ast.expr]:
-    | a=bitwise_or '|' b=bitwise_xor { ast.BinOp(left=a, op=ast.BitOr(), right=b, LOCATIONS) }
-    | bitwise_xor
-
-bitwise_xor[ast.expr]:
-    | a=bitwise_xor '^' b=bitwise_and { ast.BinOp(left=a, op=ast.BitXor(), right=b, LOCATIONS) }
-    | bitwise_and
-
-bitwise_and[ast.expr]:
-    | a=bitwise_and '&' b=shift_expr { ast.BinOp(left=a, op=ast.BitAnd(), right=b, LOCATIONS) }
-    | shift_expr
-
-shift_expr[ast.expr]:
-    | a=shift_expr '<<' b=sum { ast.BinOp(left=a, op=ast.LShift(), right=b, LOCATIONS) }
-    | a=shift_expr '>>' b=sum { ast.BinOp(left=a, op=ast.RShift(), right=b, LOCATIONS) }
-    | sum
-
-# Arithmetic operators
-# --------------------
-
-sum[ast.expr]:
-    | a=sum '+' b=term { ast.BinOp(left=a, op=ast.Add(), right=b, LOCATIONS) }
-    | a=sum '-' b=term { ast.BinOp(left=a, op=ast.Sub(), right=b, LOCATIONS) }
-    | term
-
-term[ast.expr]:
-    | a=term '*' b=factor { ast.BinOp(left=a, op=ast.Mult(), right=b, LOCATIONS) }
-    | a=term '/' b=factor { ast.BinOp(left=a, op=ast.Div(), right=b, LOCATIONS) }
-    | a=term '//' b=factor { ast.BinOp(left=a, op=ast.FloorDiv(), right=b, LOCATIONS) }
-    | a=term '%' b=factor { ast.BinOp(left=a, op=ast.Mod(), right=b, LOCATIONS) }
-    | a=term '@' b=factor { ast.BinOp(left=a, op=ast.MatMult(), right=b, LOCATIONS) }
+bitwise_or[ast.expr] (precedence):
+    | x=bitwise_or '|' y=bitwise_or { ast.BinOp(left=x, op=ast.BitOr(), right=y, LOCATIONS) }
+    | '--'
+    | x=bitwise_or '^' y=bitwise_or { ast.BinOp(left=x, op=ast.BitXor(), right=y, LOCATIONS) }
+    | '--'
+    | x=bitwise_or '&' y=bitwise_or { ast.BinOp(left=x, op=ast.BitAnd(), right=y, LOCATIONS) }
+    | '--'
+    | x=bitwise_or '<<' y=bitwise_or { ast.BinOp(left=x, op=ast.LShift(), right=y, LOCATIONS) }
+    | x=bitwise_or '>>' y=bitwise_or { ast.BinOp(left=x, op=ast.RShift(), right=y, LOCATIONS) }
+    | '--'
+    | x=bitwise_or '+' y=bitwise_or { ast.BinOp(left=x, op=ast.Add(), right=y, LOCATIONS) }
+    | x=bitwise_or '-' y=bitwise_or { ast.BinOp(left=x, op=ast.Sub(), right=y, LOCATIONS) }
+    | '--'
+    | x=bitwise_or '*' y=bitwise_or { ast.BinOp(left=x, op=ast.Mult(), right=y, LOCATIONS) }
+    | x=bitwise_or '/' y=bitwise_or { ast.BinOp(left=x, op=ast.Div(), right=y, LOCATIONS) }
+    | x=bitwise_or '//' y=bitwise_or { ast.BinOp(left=x, op=ast.FloorDiv(), right=y, LOCATIONS) }
+    | x=bitwise_or '%' y=bitwise_or { ast.BinOp(left=x, op=ast.Mod(), right=y, LOCATIONS) }
+    | x=bitwise_or '@' y=bitwise_or { ast.BinOp(left=x, op=ast.MatMult(), right=y, LOCATIONS) }
+    | '--'
     | factor
 
 factor[ast.expr] (memo):
@@ -923,33 +906,24 @@ await_primary[ast.expr] (memo):
     | 'await' a=primary { ast.Await(a, LOCATIONS) }
     | primary
 
-primary[ast.expr]:
-    | a=primary '.' b=NAME { ast.Attribute(value=a, attr=b.string, ctx=Load, LOCATIONS) }
-    | a1=primary b1=genexp { ast.Call(func=a1, args=[b1], keywords=[], LOCATIONS) }
-#    | a2=primary '!(' b2=[call_macro_arg*] &&')' { self.handle_func_macro_start(a2, LOCATIONS) }
-    | a2=func_macro_start ~ b2=[MACRO_PARAM*] &&')' { self.macro_call(a2, b2, LOCATIONS) }
-    | a3=primary '(' b3=[arguments] ')' {
-        ast.Call(
-            func=a3,
-            args=b3[0] if b3 else [],
-            keywords=b3[1] if b3 else [],
-            LOCATIONS,
-        )
-     }
-    | a4=primary '[' b4=slices ']' { ast.Subscript(value=a4, slice=b4, ctx=Load, LOCATIONS) }
+base_primary[ast.expr]:
     | &('$(' | '$[' | '![' | '!(') ~ sub_procs
     | env_atom
     | a5=(".".help_atom+) { self.expand_help(a5, LOCATIONS) }
     | atom
 
-func_macro_start:
-    | a=primary '!(' {
-        self.handle_func_macro_start(a)
-    }
-# todo: try using any-token instead of hardcoding in Tokenizer
-#call_macro_arg:
-#    | '(' ~ ANY_TOKEN ')'
-#    | '[' ~ ANY_TOKEN ']'
+primary_suffix[tuple[str, Any, tuple[int, int]]]:
+    | '.' b=NAME { ('attr', b.string, b.end) }
+    | b=genexp { ('call_gen', b, self._tokenizer.get_last_non_whitespace_token().end) }
+    | macro_start ~ b=[MACRO_PARAM*] &&')' { ('macro_call', b, self._tokenizer.get_last_non_whitespace_token().end) }
+    | '(' b=[arguments] ')' { ('call', b, self._tokenizer.get_last_non_whitespace_token().end) }
+    | '[' b=slices ']' { ('subscript', b, self._tokenizer.get_last_non_whitespace_token().end) }
+
+macro_start:
+    | a='!(' { self.handle_func_macro_start_only(a) }
+
+primary[ast.expr]:
+    | a=base_primary b=primary_suffix* { self.fold_primary_suffixes(a, b) }
 
 sub_procs[ast.Call]:
     | '$(' ~ args=proc_cmds ')' { self.handle_proc("subproc_captured", args, LOCATIONS) }

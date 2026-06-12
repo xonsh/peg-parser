@@ -70,8 +70,8 @@ class GeneratedParser(Parser):
         if (metas := self.metas()) and (rules := self.rules()):
             return Grammar(rules, metas)
         self._reset(mark)
-        if rules := self.rules():
-            return Grammar(rules, [])
+        if rules_1 := self.rules():
+            return Grammar(rules_1, [])
         self._reset(mark)
         return None
 
@@ -82,8 +82,8 @@ class GeneratedParser(Parser):
         if (meta := self.meta()) and (metas := self.metas()):
             return [meta] + metas
         self._reset(mark)
-        if meta := self.meta():
-            return [meta]
+        if meta_1 := self.meta():
+            return [meta_1]
         self._reset(mark)
         return None
 
@@ -99,11 +99,11 @@ class GeneratedParser(Parser):
         self._reset(mark)
         if (
             (self.expect("@"))
-            and (name := self.name())
+            and (name_1 := self.name())
             and (string := self.string())
             and (self.expect("NEWLINE"))
         ):
-            return (name.string, literal_eval(string.string))
+            return (name_1.string, literal_eval(string.string))
         self._reset(mark)
         return None
 
@@ -114,8 +114,8 @@ class GeneratedParser(Parser):
         if (rule := self.rule()) and (rules := self.rules()):
             return [rule] + rules
         self._reset(mark)
-        if rule := self.rule():
-            return [rule]
+        if rule_1 := self.rule():
+            return [rule_1]
         self._reset(mark)
         return None
 
@@ -136,24 +136,24 @@ class GeneratedParser(Parser):
             return Rule(rulename[0], rulename[1], Rhs(alts.alts + more_alts.alts), memo=opt)
         self._reset(mark)
         if (
-            (rulename := self.rulename())
-            and (opt := self.memoflag(),)
+            (rulename_1 := self.rulename())
+            and (opt_1 := self.memoflag(),)
             and (self.expect(":"))
             and (self.expect("NEWLINE"))
             and (self.expect("INDENT"))
-            and (more_alts := self.more_alts())
+            and (more_alts_1 := self.more_alts())
             and (self.expect("DEDENT"))
         ):
-            return Rule(rulename[0], rulename[1], more_alts, memo=opt)
+            return Rule(rulename_1[0], rulename_1[1], more_alts_1, memo=opt_1)
         self._reset(mark)
         if (
-            (rulename := self.rulename())
-            and (opt := self.memoflag(),)
+            (rulename_2 := self.rulename())
+            and (opt_2 := self.memoflag(),)
             and (self.expect(":"))
-            and (alts := self.alts())
+            and (alts_1 := self.alts())
             and (self.expect("NEWLINE"))
         ):
-            return Rule(rulename[0], rulename[1], alts, memo=opt)
+            return Rule(rulename_2[0], rulename_2[1], alts_1, memo=opt_2)
         self._reset(mark)
         return None
 
@@ -164,17 +164,17 @@ class GeneratedParser(Parser):
         if (name := self.name()) and (annotation := self.annotation()):
             return (name.string, annotation)
         self._reset(mark)
-        if name := self.name():
-            return (name.string, None)
+        if name_1 := self.name():
+            return (name_1.string, None)
         self._reset(mark)
         return None
 
     @memoize
     def memoflag(self) -> Optional[str]:
-        # memoflag: '(' "memo" ')'
+        # memoflag: '(' NAME ')'
         mark = self._mark()
-        if (self.expect("(")) and (self.expect("memo")) and (self.expect(")")):
-            return "memo"
+        if (self.expect("(")) and (a := self.name()) and (self.expect(")")):
+            return a.string
         self._reset(mark)
         return None
 
@@ -185,8 +185,8 @@ class GeneratedParser(Parser):
         if (alt := self.alt()) and (self.expect("|")) and (alts := self.alts()):
             return Rhs([alt] + alts.alts)
         self._reset(mark)
-        if alt := self.alt():
-            return Rhs([alt])
+        if alt_1 := self.alt():
+            return Rhs([alt_1])
         self._reset(mark)
         return None
 
@@ -202,8 +202,8 @@ class GeneratedParser(Parser):
         ):
             return Rhs(alts.alts + more_alts.alts)
         self._reset(mark)
-        if (self.expect("|")) and (alts := self.alts()) and (self.expect("NEWLINE")):
-            return Rhs(alts.alts)
+        if (self.expect("|")) and (alts_1 := self.alts()) and (self.expect("NEWLINE")):
+            return Rhs(alts_1.alts)
         self._reset(mark)
         return None
 
@@ -214,14 +214,14 @@ class GeneratedParser(Parser):
         if (items := self.items()) and (self.expect("$")) and (action := self.action()):
             return Alt(items + [NamedItem(None, NameLeaf("ENDMARKER"))], action=action)
         self._reset(mark)
-        if (items := self.items()) and (self.expect("$")):
-            return Alt(items + [NamedItem(None, NameLeaf("ENDMARKER"))], action=None)
+        if (items_1 := self.items()) and (self.expect("$")):
+            return Alt(items_1 + [NamedItem(None, NameLeaf("ENDMARKER"))], action=None)
         self._reset(mark)
-        if (items := self.items()) and (action := self.action()):
-            return Alt(items, action=action)
+        if (items_2 := self.items()) and (action_1 := self.action()):
+            return Alt(items_2, action=action_1)
         self._reset(mark)
-        if items := self.items():
-            return Alt(items, action=None)
+        if items_3 := self.items():
+            return Alt(items_3, action=None)
         self._reset(mark)
         return None
 
@@ -232,8 +232,8 @@ class GeneratedParser(Parser):
         if (named_item := self.named_item()) and (items := self.items()):
             return [named_item] + items
         self._reset(mark)
-        if named_item := self.named_item():
-            return [named_item]
+        if named_item_1 := self.named_item():
+            return [named_item_1]
         self._reset(mark)
         return None
 
@@ -254,19 +254,19 @@ class GeneratedParser(Parser):
         if cut:
             return None
         cut = False
-        if (name := self.name()) and (self.expect("=")) and (cut := True) and (item := self.item()):
-            return NamedItem(name.string, item)
+        if (name_1 := self.name()) and (self.expect("=")) and (cut := True) and (item_1 := self.item()):
+            return NamedItem(name_1.string, item_1)
         self._reset(mark)
         if cut:
             return None
-        if item := self.item():
-            return NamedItem(None, item)
+        if item_2 := self.item():
+            return NamedItem(None, item_2)
         self._reset(mark)
         if it := self.forced_atom():
             return NamedItem(None, it)
         self._reset(mark)
-        if it := self.lookahead():
-            return NamedItem(None, it)
+        if it_1 := self.lookahead():
+            return NamedItem(None, it_1)
         self._reset(mark)
         return None
 
@@ -293,8 +293,8 @@ class GeneratedParser(Parser):
         if cut:
             return None
         cut = False
-        if (self.expect("!")) and (cut := True) and (atom := self.atom()):
-            return NegativeLookahead(atom)
+        if (self.expect("!")) and (cut := True) and (atom_1 := self.atom()):
+            return NegativeLookahead(atom_1)
         self._reset(mark)
         if cut:
             return None
@@ -316,17 +316,17 @@ class GeneratedParser(Parser):
         if (atom := self.atom()) and (self.expect("?")):
             return Opt(atom)
         self._reset(mark)
-        if (atom := self.atom()) and (self.expect("*")):
-            return Repeat0(atom)
+        if (atom_1 := self.atom()) and (self.expect("*")):
+            return Repeat0(atom_1)
         self._reset(mark)
-        if (atom := self.atom()) and (self.expect("+")):
-            return Repeat1(atom)
+        if (atom_2 := self.atom()) and (self.expect("+")):
+            return Repeat1(atom_2)
         self._reset(mark)
         if (sep := self.atom()) and (self.expect(".")) and (node := self.atom()) and (self.expect("+")):
             return Gather(sep, node)
         self._reset(mark)
-        if atom := self.atom():
-            return atom
+        if atom_3 := self.atom():
+            return atom_3
         self._reset(mark)
         return None
 
@@ -389,8 +389,8 @@ class GeneratedParser(Parser):
         if (target_atom := self.target_atom()) and (target_atoms := self.target_atoms()):
             return [*target_atom, *target_atoms]
         self._reset(mark)
-        if target_atom := self.target_atom():
-            return target_atom
+        if target_atom_1 := self.target_atom():
+            return target_atom_1
         self._reset(mark)
         return None
 
@@ -411,27 +411,31 @@ class GeneratedParser(Parser):
             return None
         cut = False
         if (
-            (l := self.expect("["))
+            (l_1 := self.expect("["))
             and (cut := True)
-            and (atoms := self.target_atoms(),)
-            and (r := self.expect("]"))
+            and (atoms_1 := self.target_atoms(),)
+            and (r_1 := self.expect("]"))
         ):
-            return [l, *(atoms or []), r]
+            return [l_1, *(atoms_1 or []), r_1]
         self._reset(mark)
         if cut:
             return None
-        if (l := self.fstring_start()) and (m := self._loop0_1(),) and (r := self.fstring_end()):
+        if (l_2 := self.fstring_start()) and (m := self._loop0_1(),) and (r_2 := self.fstring_end()):
             return [
                 TokenInfo(
-                    string=l.string + "".join(m) + r.string, start=l.start, end=r.end, line=l.line, type=1
+                    string=l_2.string + "".join(m) + r_2.string,
+                    start=l_2.start,
+                    end=r_2.end,
+                    line=l_2.line,
+                    type=1,
                 )
             ]
         self._reset(mark)
         if (a := self.name()) and (b := self.expect("*")):
             return [a, b]
         self._reset(mark)
-        if a := self._tmp_2():
-            return [a]
+        if a_1 := self._tmp_2():
+            return [a_1]
         self._reset(mark)
         if (
             (self.negative_lookahead(self.expect, "}"))
@@ -487,13 +491,13 @@ class GeneratedParser(Parser):
         if literal := self.expect("?"):
             return literal
         self._reset(mark)
-        if literal := self.expect(":"):
-            return literal
+        if literal_1 := self.expect(":"):
+            return literal_1
         self._reset(mark)
         return None
 
     KEYWORDS = ()
-    SOFT_KEYWORDS = ("memo",)
+    SOFT_KEYWORDS = ()
 
 
 if __name__ == "__main__":

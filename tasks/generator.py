@@ -18,6 +18,7 @@ from pegen.grammar import (
     Repeat1,
     Rhs,
     Rule,
+    StringLeaf,
 )
 from pegen.parser_generator import ParserGenerator
 from pegen.python_generator import (
@@ -153,6 +154,7 @@ class XonshParserGenerator(PythonParserGenerator):
         self.location_formatting = "**self.span(_lnum, _col)"
         self.cleanup_statements: list[str] = []
         self.rule_variable_names: set[str] = set()
+        self.pratt_tables: dict[str, str] = {}
 
     def artifical_rule_from_rhs(self, rhs: Rhs) -> str:
         self.counter += 1
@@ -185,6 +187,9 @@ class XonshParserGenerator(PythonParserGenerator):
         with self.indent():
             self.print(f"KEYWORDS = {tuple(sorted(self.callmakervisitor.keywords))} # fmt: skip")
             self.print(f"SOFT_KEYWORDS = {tuple(sorted(self.callmakervisitor.soft_keywords))} # fmt: skip")
+            for table_str in self.pratt_tables.values():
+                self.print()
+                self.printblock(table_str)
 
         trailer = self.grammar.metas.get("trailer", MODULE_SUFFIX.format(class_name=cls_name))
         if trailer is not None:
@@ -202,6 +207,9 @@ class XonshParserGenerator(PythonParserGenerator):
             self.print(f"return {ret_val}")
 
     def visit_Rule(self, node: Rule) -> None:
+        if node.memo == "precedence":
+            self.generate_precedence_climbing_rule(node)
+            return
         is_loop = node.is_loop()
         is_gather = node.is_gather()
         rhs = node.flatten()
@@ -292,6 +300,100 @@ class XonshParserGenerator(PythonParserGenerator):
             self.print("mark = self._mark()")
         else:
             self.add_return(f"{action}")
+
+    def generate_precedence_climbing_rule(self, node: Rule) -> None:
+        # Group alternatives by '--' boundaries
+        levels = []
+        current_level = []
+        for alt in node.rhs.alts:
+            if (
+                len(alt.items) == 1
+                and isinstance(alt.items[0].item, StringLeaf)
+                and alt.items[0].item.value in ("'--'", '"--"')
+            ):
+                if current_level:
+                    levels.append(current_level)
+                    current_level = []
+            else:
+                current_level.append(alt)
+        if current_level:
+            levels.append(current_level)
+
+        # The last level contains the primary rule (fallback)
+        primary_item = levels[-1][0].items[0]
+        primary_rule = primary_item.item.value
+
+        # Operators are in levels[:-1]
+        operators = []
+        for prec_idx, level_alts in enumerate(levels[:-1]):
+            prec = prec_idx + 1
+            for alt in level_alts:
+                # E.g. x=bitwise_or '|' y=bitwise_xor
+                if len(alt.items) >= 3:
+                    left_item = alt.items[0]
+                    op_item = alt.items[1]
+                    right_item = alt.items[2]
+
+                    op_str = op_item.item.value.strip("'\"")
+
+                    # Detect associativity
+                    assoc = "L"
+                    if right_item.item.value == node.name and left_item.item.value != node.name:
+                        assoc = "R"
+
+                    action = alt.action
+                    if action:
+                        if "LOCATIONS" in action:
+                            action = action.replace("LOCATIONS", self.location_formatting)
+                        if hasattr(self, "rename_map") and self.rename_map:
+                            try:
+                                tree = ast.parse(action, mode="eval")
+
+                                class KeywordRenamer(ast.NodeTransformer):
+                                    def visit_Name(self_, n: ast.Name):
+                                        if n.id in self.rename_map:
+                                            return ast.copy_location(
+                                                ast.Name(id=self.rename_map[n.id], ctx=n.ctx), n
+                                            )
+                                        return n
+
+                                tree = KeywordRenamer().visit(tree)
+                                action = ast.unparse(tree)
+                            except Exception:
+                                pass
+                    else:
+                        action = f"[{left_item.name or 'left'}, {right_item.name or 'right'}]"
+
+                    operators.append(
+                        {
+                            "op": op_str,
+                            "prec": prec,
+                            "assoc": assoc,
+                            "action": action,
+                            "left_var": left_item.name or "left",
+                            "right_var": right_item.name or "right",
+                        }
+                    )
+
+        # Sort operators by length of 'op' descending to match longer operators first
+        operators.sort(key=lambda item: len(item["op"]), reverse=True)
+
+        # Build table string
+        table_lines = []
+        table_lines.append(f"_PRATT_TABLE_{node.name} = {{")
+        for op_info in operators:
+            bp = op_info["prec"] * 2
+            assoc = op_info["assoc"]
+            action_lambda = f"lambda self, left, right, _lnum, _col: (lambda {op_info['left_var']}, {op_info['right_var']}: {op_info['action']})(left, right)"
+            table_lines.append(f"    {repr(op_info['op'])}: ({bp}, {repr(assoc)}, {action_lambda}),")
+        table_lines.append("}")
+        self.pratt_tables[node.name] = "\n".join(table_lines)
+
+        node_type = node.type or "Any"
+        self.print(f"def {node.name}(self) -> {node_type} | None:")
+        with self.indent():
+            self.print(f"# {node.name} Pratt parser")
+            self.print(f"return self.pratt_parse(self.{primary_rule}, self._PRATT_TABLE_{node.name})")
 
     def print(self, *args: object) -> None:
         super().print(*args)

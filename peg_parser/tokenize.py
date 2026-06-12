@@ -529,8 +529,8 @@ def next_end_tokens(state: TokenizerState) -> Iterator[TokenInfo]:
         yield TokenInfo(
             Token.NEWLINE,
             "",
-            (state.lnum - 1, len(last_line)),
-            (state.lnum - 1, len(last_line) + 1),
+            (state.lnum, len(last_line)),
+            (state.lnum, len(last_line) + 1),
         )
     for _ in state.indents[1:]:  # pop remaining indent levels
         yield TokenInfo(Token.DEDENT, "", (state.lnum, 0), (state.lnum, 0))

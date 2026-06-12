@@ -17,3 +17,6 @@ cdef class Parser:
 
     cpdef _mark(self)
     cpdef _reset(self, int index)
+    cpdef pratt_parse(self, object primary_fn, dict op_table, int min_bp=*)
+    cpdef handle_func_macro_start_only(self, object a)
+    cpdef fold_primary_suffixes(self, object base_node, list suffixes)

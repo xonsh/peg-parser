@@ -166,12 +166,18 @@ def eval_code(parse_str):
 @pytest.fixture
 def unparse_diff(parse_str):
     def factory(text: str, right: str | None = None, mode="eval"):
-        left = parse_str(text, mode=mode)
-        left = ast.unparse(left)
+        left_ast = parse_str(text, mode=mode)
+        left = ast.unparse(left_ast)
         if right is None:
-            right = ast.parse(text).body[0]
-            right = ast.unparse(right)
-        assert left == right
+            right_ast = ast.parse(text)
+            if mode == "eval":
+                right_ast = right_ast.body[0]
+            right = ast.unparse(right_ast)
+
+        # Normalize both strings to neutralize Python version unparse quote variations
+        norm_left = ast.unparse(ast.parse(left, mode=mode))
+        norm_right = ast.unparse(ast.parse(right, mode=mode))
+        assert norm_left == norm_right
 
     return factory
 

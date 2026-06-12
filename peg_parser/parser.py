@@ -1924,7 +1924,7 @@ class XonshParser(Parser):
 
     @memoize
     def expression(self) -> ast.expr | None:
-        # expression: invalid_expression | invalid_legacy_expression | disjunction 'if' disjunction 'else' expression | disjunction | lambdef
+        # expression: invalid_expression | invalid_legacy_expression | disjunction ['if' disjunction 'else' expression] | lambdef
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
         if self.call_invalid_rules and (self.invalid_expression()):
@@ -1933,17 +1933,8 @@ class XonshParser(Parser):
         if self.call_invalid_rules and (self.invalid_legacy_expression()):
             return None
         self._reset(mark)
-        if (
-            (a := self.disjunction())
-            and (self.expect("if"))
-            and (b := self.disjunction())
-            and (self.expect("else"))
-            and (c := self.expression())
-        ):
-            return ast.IfExp(body=a, test=b, orelse=c, **self.span(_lnum, _col))
-        self._reset(mark)
-        if disjunction := self.disjunction():
-            return disjunction
+        if (a := self.disjunction()) and (b := self._tmp_23(),):
+            return ast.IfExp(body=a, test=b[0], orelse=b[1], **self.span(_lnum, _col)) if b else a
         self._reset(mark)
         if lambdef := self.lambdef():
             return lambdef
@@ -1965,21 +1956,11 @@ class XonshParser(Parser):
 
     @memoize
     def star_expressions(self) -> ast.expr | None:
-        # star_expressions: star_expression (comma_star_expr)+ ','? | star_expression ',' | star_expression
+        # star_expressions: star_expression [',' ','.star_expression+?]
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (
-            (a := self.star_expression())
-            and (b := self.repeated(self.comma_star_expr))
-            and (self.expect(","),)
-        ):
-            return ast.Tuple(elts=[a] + b, ctx=Load, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_1 := self.star_expression()) and (self.expect(",")):
-            return ast.Tuple(elts=[a_1], ctx=Load, **self.span(_lnum, _col))
-        self._reset(mark)
-        if star_expression := self.star_expression():
-            return star_expression
+        if (a := self.star_expression()) and (b := self._tmp_24(),):
+            return ast.Tuple(elts=[a] + b, ctx=Load, **self.span(_lnum, _col)) if b is not None else a
         self._reset(mark)
         return None
 
@@ -2068,14 +2049,11 @@ class XonshParser(Parser):
 
     @memoize
     def disjunction(self) -> ast.expr | None:
-        # disjunction: conjunction (disjunction_part)+ | conjunction
+        # disjunction: conjunction (disjunction_part)*
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (a := self.conjunction()) and (b := self.repeated(self.disjunction_part)):
-            return ast.BoolOp(op=ast.Or(), values=[a] + b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if conjunction := self.conjunction():
-            return conjunction
+        if (a := self.conjunction()) and (b := self.repeated(self.disjunction_part),):
+            return ast.BoolOp(op=ast.Or(), values=[a] + b, **self.span(_lnum, _col)) if b else a
         self._reset(mark)
         return None
 
@@ -2083,21 +2061,18 @@ class XonshParser(Parser):
     def disjunction_part(self) -> ast.expr | None:
         # disjunction_part: ('or' | '||') conjunction
         mark = self._mark()
-        if (self._tmp_23()) and (c := self.conjunction()):
+        if (self._tmp_25()) and (c := self.conjunction()):
             return c
         self._reset(mark)
         return None
 
     @memoize
     def conjunction(self) -> ast.expr | None:
-        # conjunction: inversion conjunction_part+ | inversion
+        # conjunction: inversion conjunction_part*
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (a := self.inversion()) and (b := self.repeated(self.conjunction_part)):
-            return ast.BoolOp(op=ast.And(), values=[a] + b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if inversion := self.inversion():
-            return inversion
+        if (a := self.inversion()) and (b := self.repeated(self.conjunction_part),):
+            return ast.BoolOp(op=ast.And(), values=[a] + b, **self.span(_lnum, _col)) if b else a
         self._reset(mark)
         return None
 
@@ -2105,7 +2080,7 @@ class XonshParser(Parser):
     def conjunction_part(self) -> ast.expr | None:
         # conjunction_part: ('and' | '&&') inversion
         mark = self._mark()
-        if (self._tmp_24()) and (c := self.inversion()):
+        if (self._tmp_26()) and (c := self.inversion()):
             return c
         self._reset(mark)
         return None
@@ -2125,19 +2100,20 @@ class XonshParser(Parser):
 
     @memoize
     def comparison(self) -> ast.expr | None:
-        # comparison: bitwise_or compare_op_bitwise_or_pair+ | bitwise_or
+        # comparison: bitwise_or compare_op_bitwise_or_pair*
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (a := self.bitwise_or()) and (b := self.repeated(self.compare_op_bitwise_or_pair)):
-            return ast.Compare(
-                left=a,
-                ops=self.get_comparison_ops(b),
-                comparators=self.get_comparators(b),
-                **self.span(_lnum, _col),
+        if (a := self.bitwise_or()) and (b := self.repeated(self.compare_op_bitwise_or_pair),):
+            return (
+                ast.Compare(
+                    left=a,
+                    ops=self.get_comparison_ops(b),
+                    comparators=self.get_comparators(b),
+                    **self.span(_lnum, _col),
+                )
+                if b
+                else a
             )
-        self._reset(mark)
-        if bitwise_or := self.bitwise_or():
-            return bitwise_or
         self._reset(mark)
         return None
 
@@ -2247,101 +2223,9 @@ class XonshParser(Parser):
         self._reset(mark)
         return None
 
-    @memoize_left_rec
     def bitwise_or(self) -> ast.expr | None:
-        # bitwise_or: bitwise_or '|' bitwise_xor | bitwise_xor
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.bitwise_or()) and (self.expect("|")) and (b := self.bitwise_xor()):
-            return ast.BinOp(left=a, op=ast.BitOr(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if bitwise_xor := self.bitwise_xor():
-            return bitwise_xor
-        self._reset(mark)
-        return None
-
-    @memoize_left_rec
-    def bitwise_xor(self) -> ast.expr | None:
-        # bitwise_xor: bitwise_xor '^' bitwise_and | bitwise_and
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.bitwise_xor()) and (self.expect("^")) and (b := self.bitwise_and()):
-            return ast.BinOp(left=a, op=ast.BitXor(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if bitwise_and := self.bitwise_and():
-            return bitwise_and
-        self._reset(mark)
-        return None
-
-    @memoize_left_rec
-    def bitwise_and(self) -> ast.expr | None:
-        # bitwise_and: bitwise_and '&' shift_expr | shift_expr
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.bitwise_and()) and (self.expect("&")) and (b := self.shift_expr()):
-            return ast.BinOp(left=a, op=ast.BitAnd(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if shift_expr := self.shift_expr():
-            return shift_expr
-        self._reset(mark)
-        return None
-
-    @memoize_left_rec
-    def shift_expr(self) -> ast.expr | None:
-        # shift_expr: shift_expr '<<' sum | shift_expr '>>' sum | sum
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.shift_expr()) and (self.expect("<<")) and (b := self.sum()):
-            return ast.BinOp(left=a, op=ast.LShift(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_1 := self.shift_expr()) and (self.expect(">>")) and (b_1 := self.sum()):
-            return ast.BinOp(left=a_1, op=ast.RShift(), right=b_1, **self.span(_lnum, _col))
-        self._reset(mark)
-        if sum := self.sum():
-            return sum
-        self._reset(mark)
-        return None
-
-    @memoize_left_rec
-    def sum(self) -> ast.expr | None:
-        # sum: sum '+' term | sum '-' term | term
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.sum()) and (self.expect("+")) and (b := self.term()):
-            return ast.BinOp(left=a, op=ast.Add(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_1 := self.sum()) and (self.expect("-")) and (b_1 := self.term()):
-            return ast.BinOp(left=a_1, op=ast.Sub(), right=b_1, **self.span(_lnum, _col))
-        self._reset(mark)
-        if term := self.term():
-            return term
-        self._reset(mark)
-        return None
-
-    @memoize_left_rec
-    def term(self) -> ast.expr | None:
-        # term: term '*' factor | term '/' factor | term '//' factor | term '%' factor | term '@' factor | factor
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.term()) and (self.expect("*")) and (b := self.factor()):
-            return ast.BinOp(left=a, op=ast.Mult(), right=b, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_1 := self.term()) and (self.expect("/")) and (b_1 := self.factor()):
-            return ast.BinOp(left=a_1, op=ast.Div(), right=b_1, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_2 := self.term()) and (self.expect("//")) and (b_2 := self.factor()):
-            return ast.BinOp(left=a_2, op=ast.FloorDiv(), right=b_2, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_3 := self.term()) and (self.expect("%")) and (b_3 := self.factor()):
-            return ast.BinOp(left=a_3, op=ast.Mod(), right=b_3, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a_4 := self.term()) and (self.expect("@")) and (b_4 := self.factor()):
-            return ast.BinOp(left=a_4, op=ast.MatMult(), right=b_4, **self.span(_lnum, _col))
-        self._reset(mark)
-        if factor := self.factor():
-            return factor
-        self._reset(mark)
-        return None
+        # bitwise_or Pratt parser
+        return self.pratt_parse(self.factor, self._PRATT_TABLE_bitwise_or)
 
     @memoize
     def factor(self) -> ast.expr | None:
@@ -2388,38 +2272,13 @@ class XonshParser(Parser):
         self._reset(mark)
         return None
 
-    @memoize_left_rec
-    def primary(self) -> ast.expr | None:
-        # primary: primary '.' NAME | primary genexp | func_macro_start ~ MACRO_PARAM*? &&')' | primary '(' arguments? ')' | primary '[' slices ']' | &('$(' | '$[' | '![' | '!(') ~ sub_procs | env_atom | (".".help_atom+) | atom
+    @memoize
+    def base_primary(self) -> ast.expr | None:
+        # base_primary: &('$(' | '$[' | '![' | '!(') ~ sub_procs | env_atom | (".".help_atom+) | atom
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (a := self.primary()) and (self.expect(".")) and (b := self.name()):
-            return ast.Attribute(value=a, attr=b.string, ctx=Load, **self.span(_lnum, _col))
-        self._reset(mark)
-        if (a1 := self.primary()) and (b1 := self.genexp()):
-            return ast.Call(func=a1, args=[b1], keywords=[], **self.span(_lnum, _col))
-        self._reset(mark)
         cut = False
-        if (
-            (a2 := self.func_macro_start())
-            and (cut := True)
-            and (b2 := self.repeated(self.token, "MACRO_PARAM"),)
-            and (self.expect_forced(self.expect(")"), "')'"))
-        ):
-            return self.macro_call(a2, b2, **self.span(_lnum, _col))
-        self._reset(mark)
-        if cut:
-            return None
-        if (a3 := self.primary()) and (self.expect("(")) and (b3 := self.arguments(),) and (self.expect(")")):
-            return ast.Call(
-                func=a3, args=b3[0] if b3 else [], keywords=b3[1] if b3 else [], **self.span(_lnum, _col)
-            )
-        self._reset(mark)
-        if (a4 := self.primary()) and (self.expect("[")) and (b4 := self.slices()) and (self.expect("]")):
-            return ast.Subscript(value=a4, slice=b4, ctx=Load, **self.span(_lnum, _col))
-        self._reset(mark)
-        cut = False
-        if (self.positive_lookahead(self._tmp_25)) and (cut := True) and (sub_procs := self.sub_procs()):
+        if (self.positive_lookahead(self._tmp_27)) and (cut := True) and (sub_procs := self.sub_procs()):
             return sub_procs
         self._reset(mark)
         if cut:
@@ -2435,12 +2294,50 @@ class XonshParser(Parser):
         self._reset(mark)
         return None
 
-    @logger
-    def func_macro_start(self) -> Any | None:
-        # func_macro_start: primary '!('
+    @memoize
+    def primary_suffix(self) -> tuple[str, Any, tuple[int, int]] | None:
+        # primary_suffix: '.' NAME | genexp | macro_start ~ MACRO_PARAM*? &&')' | '(' arguments? ')' | '[' slices ']'
         mark = self._mark()
-        if (a := self.primary()) and (self.expect("!(")):
-            return self.handle_func_macro_start(a)
+        if (self.expect(".")) and (b := self.name()):
+            return ("attr", b.string, b.end)
+        self._reset(mark)
+        if b_1 := self.genexp():
+            return ("call_gen", b_1, self._tokenizer.get_last_non_whitespace_token().end)
+        self._reset(mark)
+        cut = False
+        if (
+            (self.macro_start())
+            and (cut := True)
+            and (b_2 := self.repeated(self.token, "MACRO_PARAM"),)
+            and (self.expect_forced(self.expect(")"), "')'"))
+        ):
+            return ("macro_call", b_2, self._tokenizer.get_last_non_whitespace_token().end)
+        self._reset(mark)
+        if cut:
+            return None
+        if (self.expect("(")) and (b_3 := self.arguments(),) and (self.expect(")")):
+            return ("call", b_3, self._tokenizer.get_last_non_whitespace_token().end)
+        self._reset(mark)
+        if (self.expect("[")) and (b_4 := self.slices()) and (self.expect("]")):
+            return ("subscript", b_4, self._tokenizer.get_last_non_whitespace_token().end)
+        self._reset(mark)
+        return None
+
+    @memoize
+    def macro_start(self) -> Any | None:
+        # macro_start: '!('
+        mark = self._mark()
+        if a := self.expect("!("):
+            return self.handle_func_macro_start_only(a)
+        self._reset(mark)
+        return None
+
+    @memoize
+    def primary(self) -> ast.expr | None:
+        # primary: base_primary primary_suffix*
+        mark = self._mark()
+        if (a := self.base_primary()) and (b := self.repeated(self.primary_suffix),):
+            return self.fold_primary_suffixes(a, b)
         self._reset(mark)
         return None
 
@@ -2479,7 +2376,7 @@ class XonshParser(Parser):
     def help_atom(self) -> tuple[ast.expr, TokenInfo] | None:
         # help_atom: atom ('??' | '?')
         mark = self._mark()
-        if (a := self.atom()) and (b := self._tmp_26()):
+        if (a := self.atom()) and (b := self._tmp_28()):
             return (a, b)
         self._reset(mark)
         return None
@@ -2515,7 +2412,7 @@ class XonshParser(Parser):
             return sub_procs
         self._reset(mark)
         cut = False
-        if (self.expect("@(")) and (cut := True) and (a := self._tmp_27()) and (self.expect(")")):
+        if (self.expect("@(")) and (cut := True) and (a := self._tmp_29()) and (self.expect(")")):
             return self.proc_pyexpr(a, **self.span(_lnum, _col))
         self._reset(mark)
         if cut:
@@ -2533,7 +2430,7 @@ class XonshParser(Parser):
             return search_path
         self._reset(mark)
         cut = False
-        if (self.proc_macro_start()) and (cut := True) and (a_2 := self.repeated(self._tmp_28),):
+        if (self.proc_macro_start()) and (cut := True) and (a_2 := self.repeated(self._tmp_30),):
             return self.proc_macro_arg(a_2, **self.span(_lnum, _col))
         self._reset(mark)
         if cut:
@@ -2591,10 +2488,10 @@ class XonshParser(Parser):
     def cmd_group(self) -> str | None:
         # cmd_group: ('(' | '!(' | '$(') any_cmd* ')' | ('[' | '![' | '$[') any_cmd* ']'
         mark = self._mark()
-        if (a := self._tmp_29()) and (b := self.repeated(self.any_cmd),) and (c := self.expect(")")):
+        if (a := self._tmp_31()) and (b := self.repeated(self.any_cmd),) and (c := self.expect(")")):
             return "".join(i.string for i in [a, *b, c])
         self._reset(mark)
-        if (a_1 := self._tmp_30()) and (b_1 := self.repeated(self.any_cmd),) and (c_1 := self.expect("]")):
+        if (a_1 := self._tmp_32()) and (b_1 := self.repeated(self.any_cmd),) and (c_1 := self.expect("]")):
             return "".join(i.string for i in [a_1, *b_1, c_1])
         self._reset(mark)
         return None
@@ -2607,7 +2504,7 @@ class XonshParser(Parser):
         if (a := self.slice()) and (self.negative_lookahead(self.expect, ",")):
             return a
         self._reset(mark)
-        if (a_1 := self.gathered(self._tmp_31, self.expect, ",")) and (self.expect(","),):
+        if (a_1 := self.gathered(self._tmp_33, self.expect, ",")) and (self.expect(","),):
             return ast.Tuple(elts=a_1, ctx=Load, **self.span(_lnum, _col))
         self._reset(mark)
         return None
@@ -2621,7 +2518,7 @@ class XonshParser(Parser):
             (a := self.expression(),)
             and (self.expect(":"))
             and (b := self.expression(),)
-            and (c := self._tmp_32(),)
+            and (c := self._tmp_34(),)
         ):
             return ast.Slice(lower=a, upper=b, step=c, **self.span(_lnum, _col))
         self._reset(mark)
@@ -2650,19 +2547,19 @@ class XonshParser(Parser):
         if self.expect("None"):
             return ast.Constant(value=None, **self.span(_lnum, _col))
         self._reset(mark)
-        if (self.positive_lookahead(self._tmp_33)) and (strings := self.strings()):
+        if (self.positive_lookahead(self._tmp_35)) and (strings := self.strings()):
             return strings
         self._reset(mark)
         if a_1 := self.token("NUMBER"):
             return ast.Constant(value=ast.literal_eval(a_1.string), **self.span(_lnum, _col))
         self._reset(mark)
-        if (self.positive_lookahead(self.expect, "(")) and (a_2 := self._tmp_34()):
+        if (self.positive_lookahead(self.expect, "(")) and (a_2 := self._tmp_36()):
             return cast(ast.expr, a_2)
         self._reset(mark)
-        if (self.positive_lookahead(self.expect, "[")) and (a_3 := self._tmp_35()):
+        if (self.positive_lookahead(self.expect, "[")) and (a_3 := self._tmp_37()):
             return cast(ast.expr, a_3)
         self._reset(mark)
-        if (self.positive_lookahead(self.expect, "{")) and (a_4 := self._tmp_36()):
+        if (self.positive_lookahead(self.expect, "{")) and (a_4 := self._tmp_38()):
             return cast(ast.expr, a_4)
         self._reset(mark)
         if self.expect("..."):
@@ -2684,7 +2581,7 @@ class XonshParser(Parser):
     def group(self) -> Any | None:
         # group: '(' (yield_expr | named_expression) ')' | invalid_group
         mark = self._mark()
-        if (self.expect("(")) and (a := self._tmp_37()) and (self.expect(")")):
+        if (self.expect("(")) and (a := self._tmp_39()) and (self.expect(")")):
             return a
         self._reset(mark)
         if self.call_invalid_rules and (self.invalid_group()):
@@ -2990,7 +2887,7 @@ class XonshParser(Parser):
         # ptuple: '(' [star_named_expression ',' star_named_expressions?] ')'
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (self.expect("(")) and (a := self._tmp_38(),) and (self.expect(")")):
+        if (self.expect("(")) and (a := self._tmp_40(),) and (self.expect(")")):
             return ast.Tuple(elts=a or [], ctx=Load, **self.span(_lnum, _col))
         self._reset(mark)
         return None
@@ -3152,7 +3049,7 @@ class XonshParser(Parser):
         _lnum, _col = self._tokenizer.peek().start
         if (
             (self.expect("("))
-            and (a := self._tmp_39())
+            and (a := self._tmp_41())
             and (b := self.for_if_clauses())
             and (self.expect(")"))
         ):
@@ -3168,7 +3065,7 @@ class XonshParser(Parser):
         # bare_genexp: (assignment_expression | expression !':=') for_if_clauses
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (a := self._tmp_39()) and (b := self.for_if_clauses()):
+        if (a := self._tmp_41()) and (b := self.for_if_clauses()):
             return ast.GeneratorExp(elt=a, generators=b, **self.span(_lnum, _col))
         self._reset(mark)
         return None
@@ -3207,7 +3104,7 @@ class XonshParser(Parser):
     def args(self) -> tuple[list[Any], list[Any]] | None:
         # args: ','.args_arg+ [',' kwargs] | kwargs
         mark = self._mark()
-        if (a := self.gathered(self.args_arg, self.expect, ",")) and (b := self._tmp_41(),):
+        if (a := self.gathered(self.args_arg, self.expect, ",")) and (b := self._tmp_43(),):
             return (
                 a + ([e for e in b if isinstance(e, ast.Starred)] if b else []),
                 [e for e in b if not isinstance(e, ast.Starred)] if b else [],
@@ -3228,8 +3125,8 @@ class XonshParser(Parser):
         if starred_expression := self.starred_expression():
             return starred_expression
         self._reset(mark)
-        if (_tmp_39 := self._tmp_39()) and (self.negative_lookahead(self.expect, "=")):
-            return _tmp_39
+        if (_tmp_41 := self._tmp_41()) and (self.negative_lookahead(self.expect, "=")):
+            return _tmp_41
         self._reset(mark)
         return None
 
@@ -3345,7 +3242,7 @@ class XonshParser(Parser):
         # star_target: '*' (!'*' star_target) | target_with_star_atom
         mark = self._mark()
         _lnum, _col = self._tokenizer.peek().start
-        if (self.expect("*")) and (a := self._tmp_43()):
+        if (self.expect("*")) and (a := self._tmp_45()):
             return ast.Starred(value=self.set_expr_context(a, Store), ctx=Store, **self.span(_lnum, _col))
         self._reset(mark)
         if target_with_star_atom := self.target_with_star_atom():
@@ -3570,7 +3467,7 @@ class XonshParser(Parser):
         if (
             (self.token("NEWLINE"))
             and (t := self.token("TYPE_COMMENT"))
-            and (self.positive_lookahead(self._tmp_44))
+            and (self.positive_lookahead(self._tmp_46))
         ):
             return t.string
         self._reset(mark)
@@ -3596,7 +3493,7 @@ class XonshParser(Parser):
             (a1 := self.expression())
             and (b := self.for_if_clauses())
             and (self.expect(","))
-            and (self._tmp_45(),)
+            and (self._tmp_47(),)
         ):
             self.raise_syntax_error_known_range(
                 "Generator expression must be parenthesized", a1, b[-1].ifs[-1] if b[-1].ifs else b[-1].iter
@@ -3613,10 +3510,10 @@ class XonshParser(Parser):
             )
         self._reset(mark)
         if (
-            (self._tmp_46(),)
+            (self._tmp_48(),)
             and (a3 := self.name())
             and (b3 := self.expect("="))
-            and (self.positive_lookahead(self._tmp_47))
+            and (self.positive_lookahead(self._tmp_49))
         ):
             self.raise_syntax_error_known_range("expected argument value expression", a3, b3)
         self._reset(mark)
@@ -3652,7 +3549,7 @@ class XonshParser(Parser):
     def invalid_kwarg(self) -> NoReturn | None:
         # invalid_kwarg: ('True' | 'False' | 'None') '=' | NAME '=' expression for_if_clauses | !(NAME '=') expression '=' | '**' expression '=' expression
         mark = self._mark()
-        if (a := self._tmp_48()) and (b := self.expect("=")):
+        if (a := self._tmp_50()) and (b := self.expect("=")):
             self.raise_syntax_error_known_range(f"cannot assign to {a.string}", a, b)
         self._reset(mark)
         if (
@@ -3665,7 +3562,7 @@ class XonshParser(Parser):
                 "invalid syntax. Maybe you meant '==' or ':=' instead of '='?", a1, b1
             )
         self._reset(mark)
-        if (self.negative_lookahead(self._tmp_49)) and (a2 := self.expression()) and (b2 := self.expect("=")):
+        if (self.negative_lookahead(self._tmp_51)) and (a2 := self.expression()) and (b2 := self.expect("=")):
             self.raise_syntax_error_known_range(
                 'expression cannot contain assignment, perhaps you meant "=="?', a2, b2
             )
@@ -3728,7 +3625,7 @@ class XonshParser(Parser):
         # invalid_expression: !(NAME STRING | SOFT_KEYWORD) disjunction expression_without_invalid | disjunction 'if' disjunction !('else' | ':') | 'lambda' lambda_params? ':' &(FSTRING_MIDDLE | fstring_replacement_field)
         mark = self._mark()
         if (
-            (self.negative_lookahead(self._tmp_50))
+            (self.negative_lookahead(self._tmp_52))
             and (a := self.disjunction())
             and (b := self.expression_without_invalid())
         ):
@@ -3740,7 +3637,7 @@ class XonshParser(Parser):
             (a1 := self.disjunction())
             and (self.expect("if"))
             and (b1 := self.disjunction())
-            and (self.negative_lookahead(self._tmp_51))
+            and (self.negative_lookahead(self._tmp_53))
         ):
             self.raise_syntax_error_known_range("expected 'else' after 'if' expression", a1, b1)
         self._reset(mark)
@@ -3748,7 +3645,7 @@ class XonshParser(Parser):
             (a2 := self.expect("lambda"))
             and (self.lambda_params(),)
             and (b2 := self.expect(":"))
-            and (self.positive_lookahead(self._tmp_52))
+            and (self.positive_lookahead(self._tmp_54))
         ):
             self.raise_syntax_error_known_range(
                 "f-string: lambda expressions are not allowed without parentheses", a2, b2
@@ -3769,7 +3666,7 @@ class XonshParser(Parser):
             (a1 := self.name())
             and (self.expect("="))
             and (b1 := self.bitwise_or())
-            and (self.negative_lookahead(self._tmp_53))
+            and (self.negative_lookahead(self._tmp_55))
         ):
             return (
                 None
@@ -3780,11 +3677,11 @@ class XonshParser(Parser):
             )
         self._reset(mark)
         if (
-            (self.negative_lookahead(self._tmp_54))
+            (self.negative_lookahead(self._tmp_56))
             and (a2 := self.bitwise_or())
             and (self.expect("="))
             and (self.bitwise_or())
-            and (self.negative_lookahead(self._tmp_53))
+            and (self.negative_lookahead(self._tmp_55))
         ):
             return (
                 None
@@ -3822,10 +3719,10 @@ class XonshParser(Parser):
         if (a_2 := self.expression()) and (self.expect(":")) and (self.expression()):
             self.raise_syntax_error_known_location("illegal target for annotation", a_2)
         self._reset(mark)
-        if (self.repeated(self._tmp_56),) and (a_3 := self.star_expressions()) and (self.expect("=")):
+        if (self.repeated(self._tmp_58),) and (a_3 := self.star_expressions()) and (self.expect("=")):
             self.raise_syntax_error_invalid_target(Target.STAR_TARGETS, a_3)
         self._reset(mark)
-        if (self.repeated(self._tmp_56),) and (a_4 := self.yield_expr()) and (self.expect("=")):
+        if (self.repeated(self._tmp_58),) and (a_4 := self.yield_expr()) and (self.expect("=")):
             self.raise_syntax_error_known_location("assignment to yield expression not possible", a_4)
         self._reset(mark)
         if (a_5 := self.star_expressions()) and (self.augassign()) and (self.annotated_rhs()):
@@ -3877,11 +3774,11 @@ class XonshParser(Parser):
     def invalid_comprehension(self) -> NoReturn | None:
         # invalid_comprehension: ('[' | '(' | '{') starred_expression for_if_clauses | ('[' | '{') star_named_expression ',' star_named_expressions for_if_clauses | ('[' | '{') star_named_expression ',' for_if_clauses
         mark = self._mark()
-        if (self._tmp_58()) and (a1 := self.starred_expression()) and (self.for_if_clauses()):
+        if (self._tmp_60()) and (a1 := self.starred_expression()) and (self.for_if_clauses()):
             self.raise_syntax_error_known_location("iterable unpacking cannot be used in comprehension", a1)
         self._reset(mark)
         if (
-            (self._tmp_59())
+            (self._tmp_61())
             and (a := self.star_named_expression())
             and (self.expect(","))
             and (b := self.star_named_expressions())
@@ -3892,7 +3789,7 @@ class XonshParser(Parser):
             )
         self._reset(mark)
         if (
-            (self._tmp_59())
+            (self._tmp_61())
             and (a_1 := self.star_named_expression())
             and (b_1 := self.expect(","))
             and (self.for_if_clauses())
@@ -3925,7 +3822,7 @@ class XonshParser(Parser):
         if (a := self.expect("/")) and (self.expect(",")):
             self.raise_syntax_error_known_location("at least one argument must precede /", a)
         self._reset(mark)
-        if (self._tmp_61()) and (self.repeated(self.param_maybe_default),) and (a1 := self.expect("/")):
+        if (self._tmp_63()) and (self.repeated(self.param_maybe_default),) and (a1 := self.expect("/")):
             self.raise_syntax_error_known_location("/ may appear only once", a1)
         self._reset(mark)
         if (
@@ -3949,10 +3846,10 @@ class XonshParser(Parser):
             self.raise_syntax_error_known_range("Function parameters cannot be parenthesized", a3, b)
         self._reset(mark)
         if (
-            (self._tmp_61(),)
+            (self._tmp_63(),)
             and (self.repeated(self.param_maybe_default),)
             and (self.expect("*"))
-            and (self._tmp_63())
+            and (self._tmp_65())
             and (self.repeated(self.param_maybe_default),)
             and (a4 := self.expect("/"))
         ):
@@ -3967,7 +3864,7 @@ class XonshParser(Parser):
     def invalid_default(self) -> Any | None:
         # invalid_default: '=' &(')' | ',')
         mark = self._mark()
-        if (a := self.expect("=")) and (self.positive_lookahead(self._tmp_64)):
+        if (a := self.expect("=")) and (self.positive_lookahead(self._tmp_66)):
             self.raise_syntax_error_known_location("expected default value expression", a)
         self._reset(mark)
         return None
@@ -3976,7 +3873,7 @@ class XonshParser(Parser):
     def invalid_star_etc(self) -> Any | None:
         # invalid_star_etc: '*' (')' | ',' (')' | '**')) | '*' ',' TYPE_COMMENT | '*' param '=' | '*' (param_no_default | ',') param_maybe_default* '*' (param_no_default | ',')
         mark = self._mark()
-        if (a := self.expect("*")) and (self._tmp_65()):
+        if (a := self.expect("*")) and (self._tmp_67()):
             self.raise_syntax_error_known_location("named arguments must follow bare *", a)
         self._reset(mark)
         if (self.expect("*")) and (self.expect(",")) and (self.token("TYPE_COMMENT")):
@@ -3987,10 +3884,10 @@ class XonshParser(Parser):
         self._reset(mark)
         if (
             (self.expect("*"))
-            and (self._tmp_66())
+            and (self._tmp_68())
             and (self.repeated(self.param_maybe_default),)
             and (a_2 := self.expect("*"))
-            and (self._tmp_66())
+            and (self._tmp_68())
         ):
             self.raise_syntax_error_known_location("* argument may appear only once", a_2)
         self._reset(mark)
@@ -4006,7 +3903,7 @@ class XonshParser(Parser):
         if (self.expect("**")) and (self.param()) and (self.expect(",")) and (a1 := self.param()):
             self.raise_syntax_error_known_location("arguments cannot follow var-keyword argument", a1)
         self._reset(mark)
-        if (self.expect("**")) and (self.param()) and (self.expect(",")) and (a_1 := self._tmp_68()):
+        if (self.expect("**")) and (self.param()) and (self.expect(",")) and (a_1 := self._tmp_70()):
             self.raise_syntax_error_known_location("arguments cannot follow var-keyword argument", a_1)
         self._reset(mark)
         return None
@@ -4031,7 +3928,7 @@ class XonshParser(Parser):
             self.raise_syntax_error_known_location("at least one argument must precede /", a)
         self._reset(mark)
         if (
-            (self._tmp_69())
+            (self._tmp_71())
             and (self.repeated(self.lambda_param_maybe_default),)
             and (a1 := self.expect("/"))
         ):
@@ -4058,10 +3955,10 @@ class XonshParser(Parser):
             self.raise_syntax_error_known_range("Lambda expression parameters cannot be parenthesized", a3, b)
         self._reset(mark)
         if (
-            (self._tmp_69(),)
+            (self._tmp_71(),)
             and (self.repeated(self.lambda_param_maybe_default),)
             and (self.expect("*"))
-            and (self._tmp_71())
+            and (self._tmp_73())
             and (self.repeated(self.lambda_param_maybe_default),)
             and (a4 := self.expect("/"))
         ):
@@ -4092,7 +3989,7 @@ class XonshParser(Parser):
     def invalid_lambda_star_etc(self) -> NoReturn | None:
         # invalid_lambda_star_etc: '*' (':' | ',' (':' | '**')) | '*' lambda_param '=' | '*' (lambda_param_no_default | ',') lambda_param_maybe_default* '*' (lambda_param_no_default | ',')
         mark = self._mark()
-        if (self.expect("*")) and (self._tmp_72()):
+        if (self.expect("*")) and (self._tmp_74()):
             self.raise_syntax_error("named arguments must follow bare *")
         self._reset(mark)
         if (self.expect("*")) and (self.lambda_param()) and (a := self.expect("=")):
@@ -4100,10 +3997,10 @@ class XonshParser(Parser):
         self._reset(mark)
         if (
             (self.expect("*"))
-            and (self._tmp_73())
+            and (self._tmp_75())
             and (self.repeated(self.lambda_param_maybe_default),)
             and (a_1 := self.expect("*"))
-            and (self._tmp_73())
+            and (self._tmp_75())
         ):
             self.raise_syntax_error_known_location("* argument may appear only once", a_1)
         self._reset(mark)
@@ -4124,7 +4021,7 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_location("arguments cannot follow var-keyword argument", a1)
         self._reset(mark)
-        if (self.expect("**")) and (self.lambda_param()) and (self.expect(",")) and (a2 := self._tmp_68()):
+        if (self.expect("**")) and (self.lambda_param()) and (self.expect(",")) and (a2 := self._tmp_70()):
             self.raise_syntax_error_known_location("arguments cannot follow var-keyword argument", a2)
         self._reset(mark)
         return None
@@ -4209,7 +4106,7 @@ class XonshParser(Parser):
         if (
             (self.expect("async"),)
             and (self.expect("with"))
-            and (self.gathered(self._tmp_77, self.expect, ","))
+            and (self.gathered(self._tmp_79, self.expect, ","))
             and (self.expect_forced(self.expect(":"), "':'"))
         ):
             return None
@@ -4218,7 +4115,7 @@ class XonshParser(Parser):
             (self.expect("async"),)
             and (self.expect("with"))
             and (self.expect("("))
-            and (self.gathered(self._tmp_78, self.expect, ","))
+            and (self.gathered(self._tmp_80, self.expect, ","))
             and (self.expect(","),)
             and (self.expect(")"))
             and (self.expect_forced(self.expect(":"), "':'"))
@@ -4234,7 +4131,7 @@ class XonshParser(Parser):
         if (
             (self.expect("async"),)
             and (a := self.expect("with"))
-            and (self.gathered(self._tmp_77, self.expect, ","))
+            and (self.gathered(self._tmp_79, self.expect, ","))
             and (self.expect(":"))
             and (self.token("NEWLINE"))
             and (self.negative_lookahead(self.token, "INDENT"))
@@ -4247,7 +4144,7 @@ class XonshParser(Parser):
             (self.expect("async"),)
             and (a_1 := self.expect("with"))
             and (self.expect("("))
-            and (self.gathered(self._tmp_78, self.expect, ","))
+            and (self.gathered(self._tmp_80, self.expect, ","))
             and (self.expect(","),)
             and (self.expect(")"))
             and (self.expect(":"))
@@ -4278,7 +4175,7 @@ class XonshParser(Parser):
             (self.expect("try"))
             and (self.expect(":"))
             and (self.block())
-            and (self.negative_lookahead(self._tmp_81))
+            and (self.negative_lookahead(self._tmp_83))
         ):
             self.raise_syntax_error("expected 'except' or 'finally' block")
         self._reset(mark)
@@ -4290,7 +4187,7 @@ class XonshParser(Parser):
             and (a_1 := self.expect("except"))
             and (b := self.expect("*"))
             and (self.expression())
-            and (self._tmp_82(),)
+            and (self._tmp_84(),)
             and (self.expect(":"))
         ):
             self.raise_syntax_error_known_range(
@@ -4303,7 +4200,7 @@ class XonshParser(Parser):
             and (self.repeated(self.block),)
             and (self.repeated(self.except_star_block))
             and (a_2 := self.expect("except"))
-            and (self._tmp_83(),)
+            and (self._tmp_85(),)
             and (self.expect(":"))
         ):
             self.raise_syntax_error_known_location(
@@ -4322,7 +4219,7 @@ class XonshParser(Parser):
             and (a := self.expression())
             and (self.expect(","))
             and (self.expressions())
-            and (self._tmp_82(),)
+            and (self._tmp_84(),)
             and (self.expect(":"))
         ):
             self.raise_syntax_error_starting_from("multiple exception types must be parenthesized", a)
@@ -4331,7 +4228,7 @@ class XonshParser(Parser):
             (self.expect("except"))
             and (self.expect("*"),)
             and (self.expression())
-            and (self._tmp_82(),)
+            and (self._tmp_84(),)
             and (self.token("NEWLINE"))
         ):
             self.raise_syntax_error("expected ':'")
@@ -4339,7 +4236,7 @@ class XonshParser(Parser):
         if (self.expect("except")) and (self.expect("*"),) and (self.token("NEWLINE")):
             self.raise_syntax_error("expected ':'")
         self._reset(mark)
-        if (self.expect("except")) and (self.expect("*")) and (self._tmp_86()):
+        if (self.expect("except")) and (self.expect("*")) and (self._tmp_88()):
             self.raise_syntax_error("expected one or more exception types")
         self._reset(mark)
         return None
@@ -4367,7 +4264,7 @@ class XonshParser(Parser):
         if (
             (a := self.expect("except"))
             and (self.expression())
-            and (self._tmp_82(),)
+            and (self._tmp_84(),)
             and (self.expect(":"))
             and (self.token("NEWLINE"))
             and (self.negative_lookahead(self.token, "INDENT"))
@@ -4396,7 +4293,7 @@ class XonshParser(Parser):
             (a := self.expect("except"))
             and (self.expect("*"))
             and (self.expression())
-            and (self._tmp_82(),)
+            and (self._tmp_84(),)
             and (self.expect(":"))
             and (self.token("NEWLINE"))
             and (self.negative_lookahead(self.token, "INDENT"))
@@ -4489,7 +4386,7 @@ class XonshParser(Parser):
         # invalid_class_argument_pattern: [positional_patterns ','] keyword_patterns ',' positional_patterns
         mark = self._mark()
         if (
-            (self._tmp_89(),)
+            (self._tmp_91(),)
             and (self.keyword_patterns())
             and (self.expect(","))
             and (a := self.positional_patterns())
@@ -4635,7 +4532,7 @@ class XonshParser(Parser):
             (self.expect("class"))
             and (self.name())
             and (self.type_params(),)
-            and (self._tmp_90(),)
+            and (self._tmp_92(),)
             and (self.token("NEWLINE"))
         ):
             self.raise_syntax_error("expected ':'")
@@ -4644,7 +4541,7 @@ class XonshParser(Parser):
             (a := self.expect("class"))
             and (self.name())
             and (self.type_params(),)
-            and (self._tmp_90(),)
+            and (self._tmp_92(),)
             and (self.expect(":"))
             and (self.token("NEWLINE"))
             and (self.negative_lookahead(self.token, "INDENT"))
@@ -4670,7 +4567,7 @@ class XonshParser(Parser):
         if (self.expression()) and (self.expect(":")) and (a := self.expect("*")) and (self.bitwise_or()):
             self.raise_syntax_error_starting_from("cannot use a starred expression in a dictionary value", a)
         self._reset(mark)
-        if (self.expression()) and (a_1 := self.expect(":")) and (self.positive_lookahead(self._tmp_92)):
+        if (self.expression()) and (a_1 := self.expect(":")) and (self.positive_lookahead(self._tmp_94)):
             self.raise_syntax_error_known_location("expression expected after dictionary key and ':'", a_1)
         self._reset(mark)
         return None
@@ -4689,7 +4586,7 @@ class XonshParser(Parser):
         if (self.expression()) and (self.expect(":")) and (a1 := self.expect("*")) and (self.bitwise_or()):
             self.raise_syntax_error_starting_from("cannot use a starred expression in a dictionary value", a1)
         self._reset(mark)
-        if (self.expression()) and (a2 := self.expect(":")) and (self.positive_lookahead(self._tmp_92)):
+        if (self.expression()) and (a2 := self.expect(":")) and (self.positive_lookahead(self._tmp_94)):
             self.raise_syntax_error_known_location("expression expected after dictionary key and ':'", a2)
         self._reset(mark)
         if (self.expression()) and (a3 := self.expect(":")):
@@ -4730,14 +4627,14 @@ class XonshParser(Parser):
         if (self.expect("{")) and (self.negative_lookahead(self.annotated_rhs)):
             self.raise_syntax_error_on_next_token("f-string: expecting a valid expression after '{'")
         self._reset(mark)
-        if (self.expect("{")) and (self.annotated_rhs()) and (self.negative_lookahead(self._tmp_94)):
+        if (self.expect("{")) and (self.annotated_rhs()) and (self.negative_lookahead(self._tmp_96)):
             self.raise_syntax_error_on_next_token("f-string: expecting '=', or '!', or ':', or '}'")
         self._reset(mark)
         if (
             (self.expect("{"))
             and (self.annotated_rhs())
             and (self.expect("="))
-            and (self.negative_lookahead(self._tmp_95))
+            and (self.negative_lookahead(self._tmp_97))
         ):
             self.raise_syntax_error_on_next_token("f-string: expecting '!', or ':', or '}'")
         self._reset(mark)
@@ -4754,8 +4651,8 @@ class XonshParser(Parser):
             (self.expect("{"))
             and (self.annotated_rhs())
             and (self.expect("="),)
-            and (self._tmp_96(),)
-            and (self.negative_lookahead(self._tmp_97))
+            and (self._tmp_98(),)
+            and (self.negative_lookahead(self._tmp_99))
         ):
             self.raise_syntax_error_on_next_token("f-string: expecting ':' or '}'")
         self._reset(mark)
@@ -4763,7 +4660,7 @@ class XonshParser(Parser):
             (self.expect("{"))
             and (self.annotated_rhs())
             and (self.expect("="),)
-            and (self._tmp_96(),)
+            and (self._tmp_98(),)
             and (self.expect(":"))
             and (self.repeated(self.fstring_format_spec),)
             and (self.negative_lookahead(self.expect, "}"))
@@ -4774,7 +4671,7 @@ class XonshParser(Parser):
             (self.expect("{"))
             and (self.annotated_rhs())
             and (self.expect("="),)
-            and (self._tmp_96(),)
+            and (self._tmp_98(),)
             and (self.negative_lookahead(self.expect, "}"))
         ):
             self.raise_syntax_error_on_next_token("f-string: expecting '}'")
@@ -4785,7 +4682,7 @@ class XonshParser(Parser):
     def invalid_conversion_character(self) -> NoReturn | None:
         # invalid_conversion_character: '!' &(':' | '}') | '!' !NAME
         mark = self._mark()
-        if (self.expect("!")) and (self.positive_lookahead(self._tmp_97)):
+        if (self.expect("!")) and (self.positive_lookahead(self._tmp_99)):
             self.raise_syntax_error_on_next_token("f-string: missing conversion character")
         self._reset(mark)
         if (self.expect("!")) and (self.negative_lookahead(self.name)):
@@ -4944,23 +4841,46 @@ class XonshParser(Parser):
 
     @memoize
     def _tmp_23(self) -> Any | None:
-        # _tmp_23: 'or' | '||'
+        # _tmp_23: 'if' disjunction 'else' expression
+        mark = self._mark()
+        if (
+            (self.expect("if"))
+            and (c := self.disjunction())
+            and (self.expect("else"))
+            and (d := self.expression())
+        ):
+            return (c, d)
+        self._reset(mark)
+        return None
+
+    @memoize
+    def _tmp_24(self) -> Any | None:
+        # _tmp_24: ',' ','.star_expression+?
+        mark = self._mark()
+        if (self.expect(",")) and (c := self.gathered(self.star_expression, self.expect, ","),):
+            return c or []
+        self._reset(mark)
+        return None
+
+    @memoize
+    def _tmp_25(self) -> Any | None:
+        # _tmp_25: 'or' | '||'
         return self.seq_alts(
             (self.expect, "or"),
             (self.expect, "||"),
         )
 
     @memoize
-    def _tmp_24(self) -> Any | None:
-        # _tmp_24: 'and' | '&&'
+    def _tmp_26(self) -> Any | None:
+        # _tmp_26: 'and' | '&&'
         return self.seq_alts(
             (self.expect, "and"),
             (self.expect, "&&"),
         )
 
     @memoize
-    def _tmp_25(self) -> Any | None:
-        # _tmp_25: '$(' | '$[' | '![' | '!('
+    def _tmp_27(self) -> Any | None:
+        # _tmp_27: '$(' | '$[' | '![' | '!('
         return self.seq_alts(
             (self.expect, "$("),
             (self.expect, "$["),
@@ -4969,32 +4889,32 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_26(self) -> Any | None:
-        # _tmp_26: '??' | '?'
+    def _tmp_28(self) -> Any | None:
+        # _tmp_28: '??' | '?'
         return self.seq_alts(
             (self.expect, "??"),
             (self.expect, "?"),
         )
 
     @memoize
-    def _tmp_27(self) -> Any | None:
-        # _tmp_27: bare_genexp | expressions
+    def _tmp_29(self) -> Any | None:
+        # _tmp_29: bare_genexp | expressions
         return self.seq_alts(
             self.bare_genexp,
             self.expressions,
         )
 
     @memoize
-    def _tmp_28(self) -> Any | None:
-        # _tmp_28: cmd_group | any_cmd
+    def _tmp_30(self) -> Any | None:
+        # _tmp_30: cmd_group | any_cmd
         return self.seq_alts(
             self.cmd_group,
             self.any_cmd,
         )
 
     @memoize
-    def _tmp_29(self) -> Any | None:
-        # _tmp_29: '(' | '!(' | '$('
+    def _tmp_31(self) -> Any | None:
+        # _tmp_31: '(' | '!(' | '$('
         return self.seq_alts(
             (self.expect, "("),
             (self.expect, "!("),
@@ -5002,8 +4922,8 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_30(self) -> Any | None:
-        # _tmp_30: '[' | '![' | '$['
+    def _tmp_32(self) -> Any | None:
+        # _tmp_32: '[' | '![' | '$['
         return self.seq_alts(
             (self.expect, "["),
             (self.expect, "!["),
@@ -5011,16 +4931,16 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_31(self) -> Any | None:
-        # _tmp_31: slice | starred_expression
+    def _tmp_33(self) -> Any | None:
+        # _tmp_33: slice | starred_expression
         return self.seq_alts(
             self.slice,
             self.starred_expression,
         )
 
     @memoize
-    def _tmp_32(self) -> Any | None:
-        # _tmp_32: ':' expression?
+    def _tmp_34(self) -> Any | None:
+        # _tmp_34: ':' expression?
         mark = self._mark()
         if (self.expect(":")) and (d := self.expression(),):
             return d
@@ -5028,16 +4948,16 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_33(self) -> Any | None:
-        # _tmp_33: STRING | FSTRING_START
+    def _tmp_35(self) -> Any | None:
+        # _tmp_35: STRING | FSTRING_START
         return self.seq_alts(
             (self.token, "STRING"),
             (self.token, "FSTRING_START"),
         )
 
     @memoize
-    def _tmp_34(self) -> Any | None:
-        # _tmp_34: ptuple | group | genexp
+    def _tmp_36(self) -> Any | None:
+        # _tmp_36: ptuple | group | genexp
         return self.seq_alts(
             self.ptuple,
             self.group,
@@ -5045,16 +4965,16 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_35(self) -> Any | None:
-        # _tmp_35: plist | listcomp
+    def _tmp_37(self) -> Any | None:
+        # _tmp_37: plist | listcomp
         return self.seq_alts(
             self.plist,
             self.listcomp,
         )
 
     @memoize
-    def _tmp_36(self) -> Any | None:
-        # _tmp_36: dict | set | dictcomp | setcomp
+    def _tmp_38(self) -> Any | None:
+        # _tmp_38: dict | set | dictcomp | setcomp
         return self.seq_alts(
             self.dict,
             self.set,
@@ -5063,16 +4983,16 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_37(self) -> Any | None:
-        # _tmp_37: yield_expr | named_expression
+    def _tmp_39(self) -> Any | None:
+        # _tmp_39: yield_expr | named_expression
         return self.seq_alts(
             self.yield_expr,
             self.named_expression,
         )
 
     @memoize
-    def _tmp_38(self) -> Any | None:
-        # _tmp_38: star_named_expression ',' star_named_expressions?
+    def _tmp_40(self) -> Any | None:
+        # _tmp_40: star_named_expression ',' star_named_expressions?
         mark = self._mark()
         if (
             (y := self.star_named_expression())
@@ -5084,8 +5004,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_39(self) -> Any | None:
-        # _tmp_39: assignment_expression | expression !':='
+    def _tmp_41(self) -> Any | None:
+        # _tmp_41: assignment_expression | expression !':='
         mark = self._mark()
         if assignment_expression := self.assignment_expression():
             return assignment_expression
@@ -5096,8 +5016,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_41(self) -> Any | None:
-        # _tmp_41: ',' kwargs
+    def _tmp_43(self) -> Any | None:
+        # _tmp_43: ',' kwargs
         mark = self._mark()
         if (self.expect(",")) and (k := self.kwargs()):
             return k
@@ -5105,8 +5025,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_43(self) -> Any | None:
-        # _tmp_43: !'*' star_target
+    def _tmp_45(self) -> Any | None:
+        # _tmp_45: !'*' star_target
         mark = self._mark()
         if (self.negative_lookahead(self.expect, "*")) and (star_target := self.star_target()):
             return star_target
@@ -5114,8 +5034,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_44(self) -> Any | None:
-        # _tmp_44: NEWLINE INDENT
+    def _tmp_46(self) -> Any | None:
+        # _tmp_46: NEWLINE INDENT
         mark = self._mark()
         if (_newline := self.token("NEWLINE")) and (_indent := self.token("INDENT")):
             return [_newline, _indent]
@@ -5123,8 +5043,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_45(self) -> Any | None:
-        # _tmp_45: args | expression for_if_clauses
+    def _tmp_47(self) -> Any | None:
+        # _tmp_47: args | expression for_if_clauses
         mark = self._mark()
         if args := self.args():
             return args
@@ -5135,8 +5055,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_46(self) -> Any | None:
-        # _tmp_46: args ','
+    def _tmp_48(self) -> Any | None:
+        # _tmp_48: args ','
         mark = self._mark()
         if (args := self.args()) and (literal := self.expect(",")):
             return [args, literal]
@@ -5144,16 +5064,16 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_47(self) -> Any | None:
-        # _tmp_47: ',' | ')'
+    def _tmp_49(self) -> Any | None:
+        # _tmp_49: ',' | ')'
         return self.seq_alts(
             (self.expect, ","),
             (self.expect, ")"),
         )
 
     @memoize
-    def _tmp_48(self) -> Any | None:
-        # _tmp_48: 'True' | 'False' | 'None'
+    def _tmp_50(self) -> Any | None:
+        # _tmp_50: 'True' | 'False' | 'None'
         return self.seq_alts(
             (self.expect, "True"),
             (self.expect, "False"),
@@ -5161,8 +5081,8 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_49(self) -> Any | None:
-        # _tmp_49: NAME '='
+    def _tmp_51(self) -> Any | None:
+        # _tmp_51: NAME '='
         mark = self._mark()
         if (name := self.name()) and (literal := self.expect("=")):
             return [name, literal]
@@ -5170,8 +5090,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_50(self) -> Any | None:
-        # _tmp_50: NAME STRING | SOFT_KEYWORD
+    def _tmp_52(self) -> Any | None:
+        # _tmp_52: NAME STRING | SOFT_KEYWORD
         mark = self._mark()
         if (name := self.name()) and (_string := self.token("STRING")):
             return [name, _string]
@@ -5182,32 +5102,32 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_51(self) -> Any | None:
-        # _tmp_51: 'else' | ':'
+    def _tmp_53(self) -> Any | None:
+        # _tmp_53: 'else' | ':'
         return self.seq_alts(
             (self.expect, "else"),
             (self.expect, ":"),
         )
 
     @memoize
-    def _tmp_52(self) -> Any | None:
-        # _tmp_52: FSTRING_MIDDLE | fstring_replacement_field
+    def _tmp_54(self) -> Any | None:
+        # _tmp_54: FSTRING_MIDDLE | fstring_replacement_field
         return self.seq_alts(
             (self.token, "FSTRING_MIDDLE"),
             self.fstring_replacement_field,
         )
 
     @memoize
-    def _tmp_53(self) -> Any | None:
-        # _tmp_53: '=' | ':='
+    def _tmp_55(self) -> Any | None:
+        # _tmp_55: '=' | ':='
         return self.seq_alts(
             (self.expect, "="),
             (self.expect, ":="),
         )
 
     @memoize
-    def _tmp_54(self) -> Any | None:
-        # _tmp_54: plist | ptuple | genexp | 'True' | 'None' | 'False'
+    def _tmp_56(self) -> Any | None:
+        # _tmp_56: plist | ptuple | genexp | 'True' | 'None' | 'False'
         return self.seq_alts(
             self.plist,
             self.ptuple,
@@ -5218,8 +5138,8 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_56(self) -> Any | None:
-        # _tmp_56: star_targets '='
+    def _tmp_58(self) -> Any | None:
+        # _tmp_58: star_targets '='
         mark = self._mark()
         if (star_targets := self.star_targets()) and (literal := self.expect("=")):
             return [star_targets, literal]
@@ -5227,8 +5147,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_58(self) -> Any | None:
-        # _tmp_58: '[' | '(' | '{'
+    def _tmp_60(self) -> Any | None:
+        # _tmp_60: '[' | '(' | '{'
         return self.seq_alts(
             (self.expect, "["),
             (self.expect, "("),
@@ -5236,60 +5156,60 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_59(self) -> Any | None:
-        # _tmp_59: '[' | '{'
+    def _tmp_61(self) -> Any | None:
+        # _tmp_61: '[' | '{'
         return self.seq_alts(
             (self.expect, "["),
             (self.expect, "{"),
         )
 
     @memoize
-    def _tmp_61(self) -> Any | None:
-        # _tmp_61: slash_no_default | slash_with_default
+    def _tmp_63(self) -> Any | None:
+        # _tmp_63: slash_no_default | slash_with_default
         return self.seq_alts(
             self.slash_no_default,
             self.slash_with_default,
         )
 
     @memoize
-    def _tmp_63(self) -> Any | None:
-        # _tmp_63: ',' | param_no_default
+    def _tmp_65(self) -> Any | None:
+        # _tmp_65: ',' | param_no_default
         return self.seq_alts(
             (self.expect, ","),
             self.param_no_default,
         )
 
     @memoize
-    def _tmp_64(self) -> Any | None:
-        # _tmp_64: ')' | ','
+    def _tmp_66(self) -> Any | None:
+        # _tmp_66: ')' | ','
         return self.seq_alts(
             (self.expect, ")"),
             (self.expect, ","),
         )
 
     @memoize
-    def _tmp_65(self) -> Any | None:
-        # _tmp_65: ')' | ',' (')' | '**')
+    def _tmp_67(self) -> Any | None:
+        # _tmp_67: ')' | ',' (')' | '**')
         mark = self._mark()
         if literal := self.expect(")"):
             return literal
         self._reset(mark)
-        if (literal_1 := self.expect(",")) and (_tmp_101 := self._tmp_101()):
-            return [literal_1, _tmp_101]
+        if (literal_1 := self.expect(",")) and (_tmp_103 := self._tmp_103()):
+            return [literal_1, _tmp_103]
         self._reset(mark)
         return None
 
     @memoize
-    def _tmp_66(self) -> Any | None:
-        # _tmp_66: param_no_default | ','
+    def _tmp_68(self) -> Any | None:
+        # _tmp_68: param_no_default | ','
         return self.seq_alts(
             self.param_no_default,
             (self.expect, ","),
         )
 
     @memoize
-    def _tmp_68(self) -> Any | None:
-        # _tmp_68: '*' | '**' | '/'
+    def _tmp_70(self) -> Any | None:
+        # _tmp_70: '*' | '**' | '/'
         return self.seq_alts(
             (self.expect, "*"),
             (self.expect, "**"),
@@ -5297,70 +5217,70 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_69(self) -> Any | None:
-        # _tmp_69: lambda_slash_no_default | lambda_slash_with_default
+    def _tmp_71(self) -> Any | None:
+        # _tmp_71: lambda_slash_no_default | lambda_slash_with_default
         return self.seq_alts(
             self.lambda_slash_no_default,
             self.lambda_slash_with_default,
         )
 
     @memoize
-    def _tmp_71(self) -> Any | None:
-        # _tmp_71: ',' | lambda_param_no_default
+    def _tmp_73(self) -> Any | None:
+        # _tmp_73: ',' | lambda_param_no_default
         return self.seq_alts(
             (self.expect, ","),
             self.lambda_param_no_default,
         )
 
     @memoize
-    def _tmp_72(self) -> Any | None:
-        # _tmp_72: ':' | ',' (':' | '**')
+    def _tmp_74(self) -> Any | None:
+        # _tmp_74: ':' | ',' (':' | '**')
         mark = self._mark()
         if literal := self.expect(":"):
             return literal
         self._reset(mark)
-        if (literal_1 := self.expect(",")) and (_tmp_102 := self._tmp_102()):
-            return [literal_1, _tmp_102]
+        if (literal_1 := self.expect(",")) and (_tmp_104 := self._tmp_104()):
+            return [literal_1, _tmp_104]
         self._reset(mark)
         return None
 
     @memoize
-    def _tmp_73(self) -> Any | None:
-        # _tmp_73: lambda_param_no_default | ','
+    def _tmp_75(self) -> Any | None:
+        # _tmp_75: lambda_param_no_default | ','
         return self.seq_alts(
             self.lambda_param_no_default,
             (self.expect, ","),
         )
 
     @memoize
-    def _tmp_77(self) -> Any | None:
-        # _tmp_77: expression ['as' star_target]
+    def _tmp_79(self) -> Any | None:
+        # _tmp_79: expression ['as' star_target]
         mark = self._mark()
-        if (expression := self.expression()) and (opt := self._tmp_103(),):
+        if (expression := self.expression()) and (opt := self._tmp_105(),):
             return [expression, opt]
         self._reset(mark)
         return None
 
     @memoize
-    def _tmp_78(self) -> Any | None:
-        # _tmp_78: expressions ['as' star_target]
+    def _tmp_80(self) -> Any | None:
+        # _tmp_80: expressions ['as' star_target]
         mark = self._mark()
-        if (expressions := self.expressions()) and (opt := self._tmp_103(),):
+        if (expressions := self.expressions()) and (opt := self._tmp_105(),):
             return [expressions, opt]
         self._reset(mark)
         return None
 
     @memoize
-    def _tmp_81(self) -> Any | None:
-        # _tmp_81: 'except' | 'finally'
+    def _tmp_83(self) -> Any | None:
+        # _tmp_83: 'except' | 'finally'
         return self.seq_alts(
             (self.expect, "except"),
             (self.expect, "finally"),
         )
 
     @memoize
-    def _tmp_82(self) -> Any | None:
-        # _tmp_82: 'as' NAME
+    def _tmp_84(self) -> Any | None:
+        # _tmp_84: 'as' NAME
         mark = self._mark()
         if (literal := self.expect("as")) and (name := self.name()):
             return [literal, name]
@@ -5368,25 +5288,25 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_83(self) -> Any | None:
-        # _tmp_83: expression ['as' NAME]
+    def _tmp_85(self) -> Any | None:
+        # _tmp_85: expression ['as' NAME]
         mark = self._mark()
-        if (expression := self.expression()) and (opt := self._tmp_82(),):
+        if (expression := self.expression()) and (opt := self._tmp_84(),):
             return [expression, opt]
         self._reset(mark)
         return None
 
     @memoize
-    def _tmp_86(self) -> Any | None:
-        # _tmp_86: NEWLINE | ':'
+    def _tmp_88(self) -> Any | None:
+        # _tmp_88: NEWLINE | ':'
         return self.seq_alts(
             (self.token, "NEWLINE"),
             (self.expect, ":"),
         )
 
     @memoize
-    def _tmp_89(self) -> Any | None:
-        # _tmp_89: positional_patterns ','
+    def _tmp_91(self) -> Any | None:
+        # _tmp_91: positional_patterns ','
         mark = self._mark()
         if (positional_patterns := self.positional_patterns()) and (literal := self.expect(",")):
             return [positional_patterns, literal]
@@ -5394,8 +5314,8 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_90(self) -> Any | None:
-        # _tmp_90: '(' arguments? ')'
+    def _tmp_92(self) -> Any | None:
+        # _tmp_92: '(' arguments? ')'
         mark = self._mark()
         if (literal := self.expect("(")) and (opt := self.arguments(),) and (literal_1 := self.expect(")")):
             return [literal, opt, literal_1]
@@ -5403,16 +5323,16 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_92(self) -> Any | None:
-        # _tmp_92: '}' | ','
+    def _tmp_94(self) -> Any | None:
+        # _tmp_94: '}' | ','
         return self.seq_alts(
             (self.expect, "}"),
             (self.expect, ","),
         )
 
     @memoize
-    def _tmp_94(self) -> Any | None:
-        # _tmp_94: '=' | '!' | ':' | '}'
+    def _tmp_96(self) -> Any | None:
+        # _tmp_96: '=' | '!' | ':' | '}'
         return self.seq_alts(
             (self.expect, "="),
             (self.expect, "!"),
@@ -5421,8 +5341,8 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_95(self) -> Any | None:
-        # _tmp_95: '!' | ':' | '}'
+    def _tmp_97(self) -> Any | None:
+        # _tmp_97: '!' | ':' | '}'
         return self.seq_alts(
             (self.expect, "!"),
             (self.expect, ":"),
@@ -5430,8 +5350,8 @@ class XonshParser(Parser):
         )
 
     @memoize
-    def _tmp_96(self) -> Any | None:
-        # _tmp_96: '!' NAME
+    def _tmp_98(self) -> Any | None:
+        # _tmp_98: '!' NAME
         mark = self._mark()
         if (literal := self.expect("!")) and (name := self.name()):
             return [literal, name]
@@ -5439,32 +5359,32 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def _tmp_97(self) -> Any | None:
-        # _tmp_97: ':' | '}'
+    def _tmp_99(self) -> Any | None:
+        # _tmp_99: ':' | '}'
         return self.seq_alts(
             (self.expect, ":"),
             (self.expect, "}"),
         )
 
     @memoize
-    def _tmp_101(self) -> Any | None:
-        # _tmp_101: ')' | '**'
+    def _tmp_103(self) -> Any | None:
+        # _tmp_103: ')' | '**'
         return self.seq_alts(
             (self.expect, ")"),
             (self.expect, "**"),
         )
 
     @memoize
-    def _tmp_102(self) -> Any | None:
-        # _tmp_102: ':' | '**'
+    def _tmp_104(self) -> Any | None:
+        # _tmp_104: ':' | '**'
         return self.seq_alts(
             (self.expect, ":"),
             (self.expect, "**"),
         )
 
     @memoize
-    def _tmp_103(self) -> Any | None:
-        # _tmp_103: 'as' star_target
+    def _tmp_105(self) -> Any | None:
+        # _tmp_105: 'as' star_target
         mark = self._mark()
         if (literal := self.expect("as")) and (star_target := self.star_target()):
             return [literal, star_target]
@@ -5473,3 +5393,90 @@ class XonshParser(Parser):
 
     KEYWORDS = ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield')  # fmt: skip
     SOFT_KEYWORDS = ('_', 'case', 'match', 'type')  # fmt: skip
+
+    _PRATT_TABLE_bitwise_or = {
+        "<<": (
+            8,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.LShift(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        ">>": (
+            8,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.RShift(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "//": (
+            12,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.FloorDiv(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "|": (
+            2,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.BitOr(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "^": (
+            4,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.BitXor(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "&": (
+            6,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.BitAnd(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "+": (
+            10,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.Add(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "-": (
+            10,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.Sub(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "*": (
+            12,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.Mult(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "/": (
+            12,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.Div(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "%": (
+            12,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.Mod(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+        "@": (
+            12,
+            "L",
+            lambda self, left, right, _lnum, _col: (
+                lambda x, y: ast.BinOp(left=x, op=ast.MatMult(), right=y, **self.span(_lnum, _col))
+            )(left, right),
+        ),
+    }

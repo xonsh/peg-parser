@@ -419,6 +419,34 @@ class Parser:
             self._tokenizer._index = mark
         return None
 
+    def pratt_parse(
+        self,
+        primary_fn: Callable[[], Any],
+        op_table: dict[str, tuple[int, str, Callable[[Parser, Any, Any, int, int], Any]]],
+        min_bp: int = 0,
+    ) -> Any | None:
+        left = primary_fn()
+        if left is None:
+            return None
+        while True:
+            mark = self._mark()
+            for op, (prec, assoc, action_fn) in op_table.items():
+                if self.expect(op):
+                    if prec >= min_bp:
+                        next_bp = prec + 1 if assoc == "L" else prec
+                        right = self.pratt_parse(primary_fn, op_table, next_bp)
+                        if right is None:
+                            self._reset(mark)
+                            return left
+                        _lnum, _col = left.lineno, left.col_offset
+                        left = action_fn(self, left, right, _lnum, _col)
+                        break
+                    else:
+                        self._reset(mark)
+                        return left
+            else:
+                return left
+
     def parse(self, rule: str, call_invalid_rules: bool = False) -> Node | Any | None:
         self.call_invalid_rules = call_invalid_rules
         res = getattr(self, rule)()
@@ -849,6 +877,34 @@ class Parser:
     def handle_func_macro_start(self, a: Node) -> Node:
         self._tokenizer._call_macro = True
         return a
+
+    def handle_func_macro_start_only(self, a: TokenInfo) -> TokenInfo:
+        self._tokenizer._call_macro = True
+        return a
+
+    def fold_primary_suffixes(self, base_node: Any, suffixes: list[tuple[str, Any, tuple[int, int]]]) -> Any:
+        node = base_node
+        for kind, val, end in suffixes:
+            lnum, col = node.lineno, node.col_offset
+            span_dict = {
+                "lineno": lnum,
+                "col_offset": col,
+                "end_lineno": end[0],
+                "end_col_offset": end[1],
+            }
+            if kind == "attr":
+                node = ast.Attribute(value=node, attr=val, ctx=Load, **span_dict)
+            elif kind == "call_gen":
+                node = ast.Call(func=node, args=[val], keywords=[], **span_dict)
+            elif kind == "macro_call":
+                node = self.macro_call(node, val, **span_dict)
+            elif kind == "call":
+                args = val[0] if val else []
+                keywords = val[1] if val else []
+                node = ast.Call(func=node, args=args, keywords=keywords, **span_dict)
+            elif kind == "subscript":
+                node = ast.Subscript(value=node, slice=val, ctx=Load, **span_dict)
+        return node
 
     def handle_with_macro_start(self, a: ast.withitem, **locs: int) -> ast.With:
         macro_tok = self._tokenizer.consume_with_macro_params()
