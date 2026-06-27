@@ -1,0 +1,35 @@
+from enum import IntEnum
+
+class Token(IntEnum):
+{%- for name, value, string_val in enum_fields %}
+    {{ name }} = {{ value }}
+{%- endfor %}
+
+    def is_terminator(self) -> bool:
+        return self < Token.boundary
+
+    def is_non_terminator(self) -> bool:
+        return Token.boundary < self
+
+    def __str__(self) -> str:
+        return _TOKEN_STRINGS.get(self, str(self.name))
+
+_TOKEN_STRINGS = {
+{%- for name, value, string_val in enum_fields %}
+    Token.{{ name }}: "{{ string_val }}",
+{%- endfor %}
+}
+
+strTokenMap = {
+{%- for name, value, string_val in enum_fields %}
+    "{{ string_val }}": Token.{{ name }},
+{%- endfor %}
+}
+
+terminatorSet = {t for t in Token if t.is_terminator()}
+
+contentTokenSet = {
+{%- for name in content_tokens %}
+    Token.{{ name }},
+{%- endfor %}
+}

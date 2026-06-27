@@ -1,0 +1,74 @@
+from .token_type import Token
+
+class Repeat:
+    NONE = 0
+    STAR = 1
+    PLUS = 2
+    QUERY = 3
+
+class GrammarNode:
+    __slots__ = ('idx', 'id', 'kind', 'repeat', 'token', 'father', 'children', 'epsilonSet', 'nextSet')
+    def __init__(self, idx, nid, kind, repeat, token):
+        self.idx = idx
+        self.id = nid
+        self.kind = kind
+        self.repeat = repeat
+        self.token = token
+        self.father = None
+        self.children = []
+        self.epsilonSet = set()
+        self.nextSet = set()
+
+    def is_grammar_terminator(self):
+        return self.kind == 'a' or self.kind == 's'
+
+class Grammar:
+    __slots__ = ('token', 'rootNode', 'firstSet')
+    def __init__(self, token, rootNode, firstSet):
+        self.token = token
+        self.rootNode = rootNode
+        self.firstSet = firstSet
+
+# Instantiate all nodes
+_nodes = [None] * {{ nodes|length }}
+
+{% for n in nodes %}
+_nodes[{{ n.idx }}] = GrammarNode(
+    {{ n.idx }},
+    {{ n.id }},
+    '{{ n.kind }}',
+    {{ n.repeat }},
+    {% if n.token != "None" %}Token.{{ n.token }}{% else %}None{% endif %}
+)
+{% endfor %}
+
+# Link fathers and children
+{% for n in nodes %}
+{% if n.father_idx != "None" %}
+_nodes[{{ n.idx }}].father = _nodes[{{ n.father_idx }}]
+{% endif %}
+{% if n.children_idxs %}
+_nodes[{{ n.idx }}].children = [_nodes[i] for i in {{ n.children_idxs }}]
+{% endif %}
+{% endfor %}
+
+# Link sets
+{% for n in nodes %}
+{% if n.epsilon_set_idxs %}
+_nodes[{{ n.idx }}].epsilonSet = {_nodes[i] for i in {{ n.epsilon_set_idxs }}}
+{% endif %}
+{% if n.next_set_idxs %}
+_nodes[{{ n.idx }}].nextSet = {_nodes[i] for i in {{ n.next_set_idxs }}}
+{% endif %}
+{% endfor %}
+
+successGrammarNode = next(n for n in _nodes if n.kind == 's')
+
+grammarSet = {}
+{% for g in grammars %}
+grammarSet[Token.{{ g.token }}] = Grammar(
+    Token.{{ g.token }},
+    _nodes[{{ g.root_node_idx }}],
+    { {% for t in g.first_set %}Token.{{ t }}, {% endfor %} }
+)
+{% endfor %}

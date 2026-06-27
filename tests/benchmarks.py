@@ -106,6 +106,21 @@ class TreeSitter(BaseParser):
         return self.parser.parse(file.read_bytes())
 
 
+class NPyParser(BaseParser):
+    def __init__(self):
+        from nparser_py.apis import run_parser_from_string
+        from nparser_py.lexer_types import Mode
+
+        self.run_parser_from_string = run_parser_from_string
+        self.Mode = Mode
+
+    def parse_string(self, src_txt):
+        return self.run_parser_from_string(src_txt, "example.py", self.Mode.File)
+
+    def parse_file(self, file):
+        return self.run_parser_from_string(file.read_text(), file.name, self.Mode.File)
+
+
 @pytest.fixture(params=BaseParser.parsers)
 def parser(request) -> BaseParser:
     return request.param()
