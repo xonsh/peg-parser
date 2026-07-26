@@ -1,0 +1,7 @@
+[project]
+name = "pegen"
+version = "0.1.0"
+description = "Parser generater"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []

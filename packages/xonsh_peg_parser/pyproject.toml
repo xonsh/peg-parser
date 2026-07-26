@@ -1,0 +1,7 @@
+[project]
+name = "xonsh-peg-parser"
+version = "0.1.0"
+description = "Parser for Xonsh shell language. Generated from pegen"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
