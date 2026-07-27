@@ -162,13 +162,15 @@ def test_syntax_error_lambda_nondefault_follows_default(python_parse_str):
 
 @pytest.mark.parametrize(
     "first_prefix, second_prefix",
-    itertools.permutations(
-        [
-            # "",
-            "p",
-            "b",
-        ],
-        2,
+    list(
+        itertools.permutations(
+            [
+                # "",
+                "p",
+                "b",
+            ],
+            2,
+        )
     ),
 )
 def test_syntax_error_literal_concat_different(first_prefix, second_prefix, python_parse_str):

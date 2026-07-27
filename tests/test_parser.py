@@ -138,9 +138,11 @@ def get_cases(path: Path, splitter="# "):
 
 
 def glob_data_param(pattern: str):
+    params = []
     for path in Path(__file__).parent.joinpath("data").glob(pattern):
         for idx, (inp, exp) in enumerate(get_cases(path)):
-            yield pytest.param(inp, exp, id=f"{path.name}-{idx}")
+            params.append(pytest.param(inp, exp, id=f"{path.name}-{idx}"))
+    return params
 
 
 @pytest.mark.parametrize("inp, exp", glob_data_param("exprs/*.py"))

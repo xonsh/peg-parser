@@ -61,7 +61,7 @@ def test_macro_call_one_arg(run, s, xsh):
     method.assert_called_once_with("f", (s,), ANY, ANY)
 
 
-@pytest.mark.parametrize("s,t", itertools.product(MACRO_ARGS[::2], MACRO_ARGS[1::2]))
+@pytest.mark.parametrize("s,t", list(itertools.product(MACRO_ARGS[::2], MACRO_ARGS[1::2])))
 def test_macro_call_two_args(run, s, t, xsh):
     f = f"f!({s}, {t})"
     method = run(f)
@@ -69,7 +69,9 @@ def test_macro_call_two_args(run, s, t, xsh):
     assert [ar.strip() for ar in args] == [s.strip(), t.strip()]
 
 
-@pytest.mark.parametrize("s,t,u", itertools.product(MACRO_ARGS[::3], MACRO_ARGS[1::3], MACRO_ARGS[2::3]))
+@pytest.mark.parametrize(
+    "s,t,u", list(itertools.product(MACRO_ARGS[::3], MACRO_ARGS[1::3], MACRO_ARGS[2::3]))
+)
 def test_macro_call_three_args(run, s, t, u, xsh):
     f = f"f!({s}, {t}, {u})"
     method = run(f)

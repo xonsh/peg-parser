@@ -422,32 +422,59 @@ class Parser:
     def pratt_parse(
         self,
         primary_fn: Callable[[], Any],
-        op_table: dict[str, tuple[int, str, Callable[[Parser, Any, Any, int, int], Any]]],
+        op_table: dict[str, tuple[int | None, int | None, str, Callable[..., Any]]],
         min_bp: int = 0,
     ) -> Any | None:
-        left = primary_fn()
-        if left is None:
-            return None
         tok_buf = self._tokenizer
         peek = tok_buf.peek
         getnext = tok_buf.getnext
+
+        # Prefix operator check
+        tok = peek()
+        entry = op_table.get(tok.string)
+        if entry is not None and entry[2] == "prefix":
+            _, r_bp, _, action_fn = entry
+            assert r_bp is not None
+            mark = tok_buf._index
+            getnext()
+            operand = self.pratt_parse(primary_fn, op_table, r_bp)
+            if operand is None:
+                tok_buf._index = mark
+                return None
+            _lnum, _col = operand.lineno, operand.col_offset
+            left = action_fn(self, operand, _lnum, _col)
+        else:
+            left = primary_fn()
+            if left is None:
+                return None
+
+        # Infix and Postfix operators loop
         while True:
             tok = peek()
             entry = op_table.get(tok.string)
             if entry is None:
                 return left
-            prec, assoc, action_fn = entry
-            if prec < min_bp:
+
+            l_bp, r_bp, op_type, action_fn = entry
+            if l_bp is None or l_bp < min_bp:
                 return left
-            mark = tok_buf._index
-            getnext()
-            next_bp = prec + 1 if assoc == "L" else prec
-            right = self.pratt_parse(primary_fn, op_table, next_bp)
-            if right is None:
-                tok_buf._index = mark
+
+            if op_type == "postfix":
+                getnext()
+                _lnum, _col = left.lineno, left.col_offset
+                left = action_fn(self, left, _lnum, _col)
+            elif op_type == "infix":
+                assert r_bp is not None
+                mark = tok_buf._index
+                getnext()
+                right = self.pratt_parse(primary_fn, op_table, r_bp)
+                if right is None:
+                    tok_buf._index = mark
+                    return left
+                _lnum, _col = left.lineno, left.col_offset
+                left = action_fn(self, left, right, _lnum, _col)
+            else:
                 return left
-            _lnum, _col = left.lineno, left.col_offset
-            left = action_fn(self, left, right, _lnum, _col)
 
     def parse(self, rule: str, call_invalid_rules: bool = False) -> Node | Any | None:
         self.call_invalid_rules = call_invalid_rules

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import itertools
 import sys
 from collections.abc import Callable
@@ -5370,87 +5371,101 @@ class XonshParser(Parser):
     KEYWORDS = ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield')  # fmt: skip
     SOFT_KEYWORDS = ('_', 'case', 'match', 'type')  # fmt: skip
 
-    _PRATT_TABLE_bitwise_or: ClassVar[dict[str, tuple[int, str, Callable[..., Any]]]] = {
+    _PRATT_TABLE_bitwise_or: ClassVar[
+        builtins.dict[str, tuple[int | None, int | None, str, Callable[..., Any]]]
+    ] = {
         "<<": (
             8,
-            "L",
+            9,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.LShift(), right=y, **self.span(_lnum, _col)
             ),
         ),
         ">>": (
             8,
-            "L",
+            9,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.RShift(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "//": (
             12,
-            "L",
+            13,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.FloorDiv(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "|": (
             2,
-            "L",
+            3,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.BitOr(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "^": (
             4,
-            "L",
+            5,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.BitXor(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "&": (
             6,
-            "L",
+            7,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.BitAnd(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "+": (
             10,
-            "L",
+            11,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.Add(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "-": (
             10,
-            "L",
+            11,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.Sub(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "*": (
             12,
-            "L",
+            13,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.Mult(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "/": (
             12,
-            "L",
+            13,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.Div(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "%": (
             12,
-            "L",
+            13,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.Mod(), right=y, **self.span(_lnum, _col)
             ),
         ),
         "@": (
             12,
-            "L",
+            13,
+            "infix",
             lambda self, x, y, _lnum, _col: ast.BinOp(
                 left=x, op=ast.MatMult(), right=y, **self.span(_lnum, _col)
             ),
