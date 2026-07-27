@@ -1963,15 +1963,6 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def comma_star_expr(self) -> ast.expr | None:
-        # comma_star_expr: ',' star_expression
-        mark = self._mark()
-        if (self.expect(",")) and (c := self.star_expression()):
-            return c
-        self._reset(mark)
-        return None
-
-    @memoize
     def star_expression(self) -> ast.expr | None:
         # star_expression: '*' bitwise_or | expression
         mark = self._mark()
@@ -2097,151 +2088,17 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def comparison(self) -> ast.expr | None:
-        # comparison: bitwise_or compare_op_bitwise_or_pair*
-        mark = self._mark()
-        _lnum, _col = self._tokenizer.peek().start
-        if (a := self.bitwise_or()) and (b := self.repeated(self.compare_op_bitwise_or_pair),):
-            return (
-                ast.Compare(
-                    left=a,
-                    ops=self.get_comparison_ops(b),
-                    comparators=self.get_comparators(b),
-                    **self.span(_lnum, _col),
-                )
-                if b
-                else a
-            )
-        self._reset(mark)
-        return None
-
-    @memoize
-    def compare_op_bitwise_or_pair(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # compare_op_bitwise_or_pair: eq_bitwise_or | noteq_bitwise_or | lte_bitwise_or | lt_bitwise_or | gte_bitwise_or | gt_bitwise_or | notin_bitwise_or | in_bitwise_or | isnot_bitwise_or | is_bitwise_or
-        return self.seq_alts(
-            self.eq_bitwise_or,
-            self.noteq_bitwise_or,
-            self.lte_bitwise_or,
-            self.lt_bitwise_or,
-            self.gte_bitwise_or,
-            self.gt_bitwise_or,
-            self.notin_bitwise_or,
-            self.in_bitwise_or,
-            self.isnot_bitwise_or,
-            self.is_bitwise_or,
-        )
-
-    @memoize
-    def eq_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # eq_bitwise_or: '==' bitwise_or
-        mark = self._mark()
-        if (self.expect("==")) and (a := self.bitwise_or()):
-            return (ast.Eq(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def noteq_bitwise_or(self) -> tuple[ast.NotEq, Any] | None:
-        # noteq_bitwise_or: '!=' bitwise_or
-        mark = self._mark()
-        if (self.expect("!=")) and (a := self.bitwise_or()):
-            return (ast.NotEq(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def lte_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # lte_bitwise_or: '<=' bitwise_or
-        mark = self._mark()
-        if (self.expect("<=")) and (a := self.bitwise_or()):
-            return (ast.LtE(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def lt_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # lt_bitwise_or: '<' bitwise_or
-        mark = self._mark()
-        if (self.expect("<")) and (a := self.bitwise_or()):
-            return (ast.Lt(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def gte_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # gte_bitwise_or: '>=' bitwise_or
-        mark = self._mark()
-        if (self.expect(">=")) and (a := self.bitwise_or()):
-            return (ast.GtE(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def gt_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # gt_bitwise_or: '>' bitwise_or
-        mark = self._mark()
-        if (self.expect(">")) and (a := self.bitwise_or()):
-            return (ast.Gt(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def notin_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # notin_bitwise_or: 'not' 'in' bitwise_or
-        mark = self._mark()
-        if (self.expect("not")) and (self.expect("in")) and (a := self.bitwise_or()):
-            return (ast.NotIn(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def in_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # in_bitwise_or: 'in' bitwise_or
-        mark = self._mark()
-        if (self.expect("in")) and (a := self.bitwise_or()):
-            return (ast.In(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def isnot_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # isnot_bitwise_or: 'is' 'not' bitwise_or
-        mark = self._mark()
-        if (self.expect("is")) and (self.expect("not")) and (a := self.bitwise_or()):
-            return (ast.IsNot(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def is_bitwise_or(self) -> tuple[ast.cmpop, ast.expr] | None:
-        # is_bitwise_or: 'is' bitwise_or
-        mark = self._mark()
-        if (self.expect("is")) and (a := self.bitwise_or()):
-            return (ast.Is(), a)
-        self._reset(mark)
-        return None
-
-    @memoize
-    def factor(self) -> ast.expr | None:
-        # factor: bitwise_or
-        mark = self._mark()
-        if bitwise_or := self.bitwise_or():
-            return bitwise_or
-        self._reset(mark)
-        return None
-
-    @memoize
-    def power(self) -> ast.expr | None:
-        # power: bitwise_or
-        mark = self._mark()
-        if bitwise_or := self.bitwise_or():
-            return bitwise_or
-        self._reset(mark)
-        return None
-
     def bitwise_or(self) -> ast.expr | None:
-        # bitwise_or Pratt parser
-        return self.pratt_parse(self.await_primary, self._PRATT_TABLE_bitwise_or)
+        # bitwise_or: comparison
+        mark = self._mark()
+        if comparison := self.comparison():
+            return comparison
+        self._reset(mark)
+        return None
+
+    def comparison(self) -> ast.expr | None:
+        # comparison Pratt parser
+        return self.pratt_parse(self.await_primary, self._PRATT_TABLE_comparison)
 
     @memoize
     def await_primary(self) -> ast.expr | None:
@@ -3327,30 +3184,11 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def t_primary_suffix(self) -> tuple[str, Any, tuple[int, int]] | None:
-        # t_primary_suffix: '.' NAME &t_lookahead | '[' slices ']' &t_lookahead | genexp &t_lookahead | '(' arguments? ')' &t_lookahead
+    def t_primary_suffix(self) -> Any | None:
+        # t_primary_suffix: primary_suffix &t_lookahead
         mark = self._mark()
-        if (self.expect(".")) and (b := self.name()) and (self.positive_lookahead(self.t_lookahead)):
-            return ("attr", b.string, b.end)
-        self._reset(mark)
-        if (
-            (self.expect("["))
-            and (b_1 := self.slices())
-            and (self.expect("]"))
-            and (self.positive_lookahead(self.t_lookahead))
-        ):
-            return ("subscript", b_1, self._tokenizer.get_last_non_whitespace_token().end)
-        self._reset(mark)
-        if (b_2 := self.genexp()) and (self.positive_lookahead(self.t_lookahead)):
-            return ("call_gen", b_2, self._tokenizer.get_last_non_whitespace_token().end)
-        self._reset(mark)
-        if (
-            (self.expect("("))
-            and (b_3 := self.arguments(),)
-            and (self.expect(")"))
-            and (self.positive_lookahead(self.t_lookahead))
-        ):
-            return ("call", b_3, self._tokenizer.get_last_non_whitespace_token().end)
+        if (s := self.primary_suffix()) and (self.positive_lookahead(self.t_lookahead)):
+            return s
         self._reset(mark)
         return None
 
@@ -5350,28 +5188,28 @@ class XonshParser(Parser):
         self._reset(mark)
         return None
 
-    KEYWORDS = ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield')  # fmt: skip
+    KEYWORDS = ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield')  # fmt: skip
     SOFT_KEYWORDS = ('_', 'case', 'match', 'type')  # fmt: skip
 
-    _PRATT_TABLE_bitwise_or: ClassVar[
+    _PRATT_TABLE_comparison: ClassVar[
         builtins.dict[str, builtins.dict[str, tuple[int | None, int | None, str, Callable[..., Any]]]]
     ] = {
         "prefix": {
             "+": (
                 None,
-                14,
+                16,
                 "prefix",
                 lambda self, a, _lnum, _col: ast.UnaryOp(op=ast.UAdd(), operand=a, **self.span(_lnum, _col)),
             ),
             "-": (
                 None,
-                14,
+                16,
                 "prefix",
                 lambda self, a, _lnum, _col: ast.UnaryOp(op=ast.USub(), operand=a, **self.span(_lnum, _col)),
             ),
             "~": (
                 None,
-                14,
+                16,
                 "prefix",
                 lambda self, a, _lnum, _col: ast.UnaryOp(
                     op=ast.Invert(), operand=a, **self.span(_lnum, _col)
@@ -5379,105 +5217,255 @@ class XonshParser(Parser):
             ),
         },
         "infix": {
+            "not in": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.NotIn()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.NotIn()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "is not": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.IsNot()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.IsNot()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "==": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.Eq()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.Eq()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "!=": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.NotEq()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.NotEq()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "<=": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.LtE()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.LtE()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            ">=": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.GtE()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.GtE()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "in": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.In()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.In()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "is": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.Is()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.Is()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
             "<<": (
-                8,
-                9,
+                10,
+                11,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.LShift(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             ">>": (
-                8,
-                9,
+                10,
+                11,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.RShift(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "//": (
-                12,
-                13,
+                14,
+                15,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.FloorDiv(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "**": (
-                16,
-                17,
+                18,
+                19,
                 "infix",
                 lambda self, a, b, _lnum, _col: ast.BinOp(
                     left=a, op=ast.Pow(), right=b, **self.span(_lnum, _col)
                 ),
             ),
-            "|": (
+            "<": (
                 2,
                 3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.Lt()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.Lt()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            ">": (
+                2,
+                3,
+                "infix",
+                lambda self, a, b, _lnum, _col: (
+                    ast.Compare(
+                        left=a.left,
+                        ops=a.ops + [ast.Gt()],
+                        comparators=a.comparators + [b],
+                        **self.span(_lnum, _col),
+                    )
+                    if isinstance(a, ast.Compare)
+                    else ast.Compare(left=a, ops=[ast.Gt()], comparators=[b], **self.span(_lnum, _col))
+                ),
+            ),
+            "|": (
+                4,
+                5,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.BitOr(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "^": (
-                4,
-                5,
+                6,
+                7,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.BitXor(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "&": (
-                6,
-                7,
+                8,
+                9,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.BitAnd(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "+": (
-                10,
-                11,
+                12,
+                13,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.Add(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "-": (
-                10,
-                11,
+                12,
+                13,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.Sub(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "*": (
-                12,
-                13,
+                14,
+                15,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.Mult(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "/": (
-                12,
-                13,
+                14,
+                15,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.Div(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "%": (
-                12,
-                13,
+                14,
+                15,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.Mod(), right=y, **self.span(_lnum, _col)
                 ),
             ),
             "@": (
-                12,
-                13,
+                14,
+                15,
                 "infix",
                 lambda self, x, y, _lnum, _col: ast.BinOp(
                     left=x, op=ast.MatMult(), right=y, **self.span(_lnum, _col)

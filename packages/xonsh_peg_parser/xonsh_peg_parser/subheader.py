@@ -435,12 +435,18 @@ class Parser:
         ) -> tuple[tuple[int | None, int | None, str, Callable[..., Any]] | None, int]:
             tok = peek()
             tok_str = tok.string
-            idx = tok_buf._index
-            if (tok_str == "not" or tok_str == "is") and idx + 1 < len(tok_buf._tokens):
-                next_tok = tok_buf._tokens[idx + 1]
-                combo = f"{tok_str} {next_tok.string}"
-                if combo in table:
-                    return table[combo], 2
+            if tok_str in ("not", "is"):
+                mark = tok_buf._index
+                getnext()
+                try:
+                    next_tok = peek()
+                    combo = f"{tok_str} {next_tok.string}"
+                    if combo in table:
+                        tok_buf._index = mark
+                        return table[combo], 2
+                except StopIteration:
+                    pass
+                tok_buf._index = mark
             entry = table.get(tok_str)
             return entry, 1
 

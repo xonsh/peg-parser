@@ -204,18 +204,9 @@ block[list[Any]] (memo):
 
 decorators: decorator+
 decorator[ast.expr]:
-#    | a=('@' f=dec_maybe_call NEWLINE { f }) { a }
     | a=('@' f=named_expression NEWLINE { f }) {
         a
      }
-#dec_maybe_call:
-#    | dn=dec_primary '(' z=[arguments] ')' {
-#        ast.Call(func=dn, args=z[0] if z else [], keywords=z[1] if z else [], LOCATIONS)
-#     }
-#    | dec_primary
-#dec_primary:
-#    | a=dec_primary '.' b=NAME { ast.Attribute(value=a, attr=b.string, ctx=Load, LOCATIONS) }
-#    | a=NAME { ast.Name(id=a.string, ctx=Load, LOCATIONS) }
 
 # Class definitions
 # -----------------
@@ -781,8 +772,6 @@ star_expressions[ast.expr]:
         ast.Tuple(elts=[a] + b, ctx=Load, LOCATIONS) if b is not None else a
       }
 
-comma_star_expr[ast.expr]: ',' c=star_expression { c }
-
 star_expression[ast.expr] (memo):
     | '*' a=bitwise_or { ast.Starred(value=a, ctx=Load, LOCATIONS) }
     | expression
@@ -830,70 +819,43 @@ inversion[ast.expr] (memo):
     | 'not' a=inversion { ast.UnaryOp(op=ast.Not(), operand=a, LOCATIONS) }
     | comparison
 
-# Comparisons operators
-# ---------------------
+bitwise_or[ast.expr]: comparison
 
-comparison[ast.expr]:
-    | a=bitwise_or b=compare_op_bitwise_or_pair* {
-        ast.Compare(left=a, ops=self.get_comparison_ops(b), comparators=self.get_comparators(b), LOCATIONS) if b else a
-     }
-
-# Make a tuple of operator and comparator
-compare_op_bitwise_or_pair[tuple[ast.cmpop, ast.expr]]:
-    | eq_bitwise_or
-    | noteq_bitwise_or
-    | lte_bitwise_or
-    | lt_bitwise_or
-    | gte_bitwise_or
-    | gt_bitwise_or
-    | notin_bitwise_or
-    | in_bitwise_or
-    | isnot_bitwise_or
-    | is_bitwise_or
-
-eq_bitwise_or[tuple[ast.cmpop, ast.expr]]: '==' a=bitwise_or { (ast.Eq(), a) }
-# Do not support the Barry as BDFL <> for not eq
-noteq_bitwise_or[tuple[ast.NotEq, Any]]:
-    | '!=' a=bitwise_or { (ast.NotEq(), a) }
-lte_bitwise_or[tuple[ast.cmpop, ast.expr]]: '<=' a=bitwise_or { (ast.LtE(), a) }
-lt_bitwise_or[tuple[ast.cmpop, ast.expr]]: '<' a=bitwise_or { (ast.Lt(), a) }
-gte_bitwise_or[tuple[ast.cmpop, ast.expr]]: '>=' a=bitwise_or { (ast.GtE(), a) }
-gt_bitwise_or[tuple[ast.cmpop, ast.expr]]: '>' a=bitwise_or { (ast.Gt(), a) }
-notin_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'not' 'in' a=bitwise_or { (ast.NotIn(), a) }
-in_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'in' a=bitwise_or { (ast.In(), a) }
-isnot_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'is' 'not' a=bitwise_or { (ast.IsNot(), a) }
-is_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'is' a=bitwise_or { (ast.Is(), a) }
-
-# Logical operators & Pratt expression hierarchy
-# ---------------------------------------------
-
-factor[ast.expr]: bitwise_or
-power[ast.expr]: bitwise_or
-
-bitwise_or[ast.expr] (precedence):
-    | x=bitwise_or '|' y=bitwise_or { ast.BinOp(left=x, op=ast.BitOr(), right=y, LOCATIONS) }
+comparison[ast.expr] (precedence):
+    | a=comparison '==' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.Eq()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.Eq()], comparators=[b], LOCATIONS) }
+    | a=comparison '!=' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.NotEq()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.NotEq()], comparators=[b], LOCATIONS) }
+    | a=comparison '<=' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.LtE()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.LtE()], comparators=[b], LOCATIONS) }
+    | a=comparison '<' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.Lt()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.Lt()], comparators=[b], LOCATIONS) }
+    | a=comparison '>=' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.GtE()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.GtE()], comparators=[b], LOCATIONS) }
+    | a=comparison '>' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.Gt()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.Gt()], comparators=[b], LOCATIONS) }
+    | a=comparison 'not' 'in' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.NotIn()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.NotIn()], comparators=[b], LOCATIONS) }
+    | a=comparison 'in' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.In()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.In()], comparators=[b], LOCATIONS) }
+    | a=comparison 'is' 'not' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.IsNot()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.IsNot()], comparators=[b], LOCATIONS) }
+    | a=comparison 'is' b=comparison { ast.Compare(left=a.left, ops=a.ops + [ast.Is()], comparators=a.comparators + [b], LOCATIONS) if isinstance(a, ast.Compare) else ast.Compare(left=a, ops=[ast.Is()], comparators=[b], LOCATIONS) }
     | '--'
-    | x=bitwise_or '^' y=bitwise_or { ast.BinOp(left=x, op=ast.BitXor(), right=y, LOCATIONS) }
+    | x=comparison '|' y=comparison { ast.BinOp(left=x, op=ast.BitOr(), right=y, LOCATIONS) }
     | '--'
-    | x=bitwise_or '&' y=bitwise_or { ast.BinOp(left=x, op=ast.BitAnd(), right=y, LOCATIONS) }
+    | x=comparison '^' y=comparison { ast.BinOp(left=x, op=ast.BitXor(), right=y, LOCATIONS) }
     | '--'
-    | x=bitwise_or '<<' y=bitwise_or { ast.BinOp(left=x, op=ast.LShift(), right=y, LOCATIONS) }
-    | x=bitwise_or '>>' y=bitwise_or { ast.BinOp(left=x, op=ast.RShift(), right=y, LOCATIONS) }
+    | x=comparison '&' y=comparison { ast.BinOp(left=x, op=ast.BitAnd(), right=y, LOCATIONS) }
     | '--'
-    | x=bitwise_or '+' y=bitwise_or { ast.BinOp(left=x, op=ast.Add(), right=y, LOCATIONS) }
-    | x=bitwise_or '-' y=bitwise_or { ast.BinOp(left=x, op=ast.Sub(), right=y, LOCATIONS) }
+    | x=comparison '<<' y=comparison { ast.BinOp(left=x, op=ast.LShift(), right=y, LOCATIONS) }
+    | x=comparison '>>' y=comparison { ast.BinOp(left=x, op=ast.RShift(), right=y, LOCATIONS) }
     | '--'
-    | x=bitwise_or '*' y=bitwise_or { ast.BinOp(left=x, op=ast.Mult(), right=y, LOCATIONS) }
-    | x=bitwise_or '/' y=bitwise_or { ast.BinOp(left=x, op=ast.Div(), right=y, LOCATIONS) }
-    | x=bitwise_or '//' y=bitwise_or { ast.BinOp(left=x, op=ast.FloorDiv(), right=y, LOCATIONS) }
-    | x=bitwise_or '%' y=bitwise_or { ast.BinOp(left=x, op=ast.Mod(), right=y, LOCATIONS) }
-    | x=bitwise_or '@' y=bitwise_or { ast.BinOp(left=x, op=ast.MatMult(), right=y, LOCATIONS) }
+    | x=comparison '+' y=comparison { ast.BinOp(left=x, op=ast.Add(), right=y, LOCATIONS) }
+    | x=comparison '-' y=comparison { ast.BinOp(left=x, op=ast.Sub(), right=y, LOCATIONS) }
     | '--'
-    | '+' a=bitwise_or { ast.UnaryOp(op=ast.UAdd(), operand=a, LOCATIONS) }
-    | '-' a=bitwise_or { ast.UnaryOp(op=ast.USub(), operand=a, LOCATIONS) }
-    | '~' a=bitwise_or { ast.UnaryOp(op=ast.Invert(), operand=a, LOCATIONS) }
+    | x=comparison '*' y=comparison { ast.BinOp(left=x, op=ast.Mult(), right=y, LOCATIONS) }
+    | x=comparison '/' y=comparison { ast.BinOp(left=x, op=ast.Div(), right=y, LOCATIONS) }
+    | x=comparison '//' y=comparison { ast.BinOp(left=x, op=ast.FloorDiv(), right=y, LOCATIONS) }
+    | x=comparison '%' y=comparison { ast.BinOp(left=x, op=ast.Mod(), right=y, LOCATIONS) }
+    | x=comparison '@' y=comparison { ast.BinOp(left=x, op=ast.MatMult(), right=y, LOCATIONS) }
     | '--'
-    | a=bitwise_or '**' b=bitwise_or { ast.BinOp(left=a, op=ast.Pow(), right=b, LOCATIONS) }
+    | '+' a=comparison { ast.UnaryOp(op=ast.UAdd(), operand=a, LOCATIONS) }
+    | '-' a=comparison { ast.UnaryOp(op=ast.USub(), operand=a, LOCATIONS) }
+    | '~' a=comparison { ast.UnaryOp(op=ast.Invert(), operand=a, LOCATIONS) }
+    | '--'
+    | a=comparison '**' b=comparison { ast.BinOp(left=a, op=ast.Pow(), right=b, LOCATIONS) }
     | '--'
     | await_primary
 
@@ -1279,11 +1241,7 @@ single_subscript_attribute_target:
     | a=t_primary '[' b=slices ']' !t_lookahead { ast.Subscript(value=a, slice=b, ctx=Store, LOCATIONS) }
 
 
-t_primary_suffix[tuple[str, Any, tuple[int, int]]]:
-    | '.' b=NAME &t_lookahead { ('attr', b.string, b.end) }
-    | '[' b=slices ']' &t_lookahead { ('subscript', b, self._tokenizer.get_last_non_whitespace_token().end) }
-    | b=genexp &t_lookahead { ('call_gen', b, self._tokenizer.get_last_non_whitespace_token().end) }
-    | '(' b=[arguments] ')' &t_lookahead { ('call', b, self._tokenizer.get_last_non_whitespace_token().end) }
+t_primary_suffix: s=primary_suffix &t_lookahead { s }
 
 t_primary[ast.expr]:
     | a=atom b=t_primary_suffix* { self.fold_primary_suffixes(a, b) }
