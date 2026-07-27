@@ -378,12 +378,14 @@ class XonshParserGenerator(PythonParserGenerator):
 
         # Build table string
         table_lines = []
-        table_lines.append(f"_PRATT_TABLE_{node.name} = {{")
+        table_lines.append(
+            f"_PRATT_TABLE_{node.name}: ClassVar[dict[str, tuple[int, str, Callable[..., Any]]]] = {{"
+        )
         for op_info in operators:
             bp = op_info["prec"] * 2
             assoc = op_info["assoc"]
             action_lambda = f"lambda self, {op_info['left_var']}, {op_info['right_var']}, _lnum, _col: {op_info['action']}"
-            table_lines.append(f"    {repr(op_info['op'])}: ({bp}, {repr(assoc)}, {action_lambda}),")
+            table_lines.append(f"    {op_info['op']!r}: ({bp}, {assoc!r}, {action_lambda}),")
         table_lines.append("}")
         self.pratt_tables[node.name] = "\n".join(table_lines)
 

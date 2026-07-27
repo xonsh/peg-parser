@@ -3,7 +3,8 @@ from __future__ import annotations
 import ast
 import itertools
 import sys
-from typing import Any, cast
+from collections.abc import Callable
+from typing import Any, ClassVar, cast
 
 from xonsh_peg_parser.subheader import (
     Del,
@@ -5369,7 +5370,7 @@ class XonshParser(Parser):
     KEYWORDS = ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield')  # fmt: skip
     SOFT_KEYWORDS = ('_', 'case', 'match', 'type')  # fmt: skip
 
-    _PRATT_TABLE_bitwise_or = {
+    _PRATT_TABLE_bitwise_or: ClassVar[dict[str, tuple[int, str, Callable[..., Any]]]] = {
         "<<": (
             8,
             "L",

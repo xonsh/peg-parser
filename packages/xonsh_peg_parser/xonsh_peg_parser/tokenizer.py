@@ -25,19 +25,19 @@ class Tokenizer:
     """Caching wrapper for the tokenize module"""
 
     __slots__ = (
-        "_tokens",
+        "_call_macro",
+        "_end_parens",
         "_index",
-        "_verbose",
         "_lines",
         "_path",
-        "_stack",
-        "_call_macro",
         "_proc_macro",
-        "_raw_tokens",
         "_raw_index",
-        "_end_parens",
-        "tok_cls",
+        "_raw_tokens",
+        "_stack",
+        "_tokens",
+        "_verbose",
         "new_tok",
+        "tok_cls",
     )
 
     def __init__(

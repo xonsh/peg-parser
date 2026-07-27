@@ -13,7 +13,7 @@ class ParseStatus(Enum):
 
 
 class ParseNode:
-    __slots__ = ("token_node", "children", "grammar_node_seq")
+    __slots__ = ("children", "grammar_node_seq", "token_node")
 
     def __init__(self, token_node: TokenNode, first_token: TokenNode | None = None):
         self.token_node = token_node

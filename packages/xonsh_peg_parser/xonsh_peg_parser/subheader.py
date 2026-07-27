@@ -263,17 +263,17 @@ class Target(enum.Enum):
 
 class Parser:
     __slots__ = (
+        "_caches",
+        "_index",
+        "_level",
+        "_path_token",
         "_tokenizer",
         "_verbose",
-        "_level",
-        "_caches",
-        "tok_cls",
-        "in_recursive_rule",
-        "_path_token",
-        "_index",
-        "filename",
-        "py_version",
         "call_invalid_rules",
+        "filename",
+        "in_recursive_rule",
+        "py_version",
+        "tok_cls",
     )
     KEYWORDS: ClassVar[tuple[str, ...]]
     SOFT_KEYWORDS: ClassVar[tuple[str, ...]]
@@ -759,7 +759,7 @@ class Parser:
             **locs,
         )
 
-    def is_adjacent(self, prev: TokenInfo | Node, curr: TokenInfo | Node | Node) -> bool:
+    def is_adjacent(self, prev: TokenInfo | Node, curr: TokenInfo | Node) -> bool:
         end = prev.end if isinstance(prev, self.tok_cls) else (prev.end_lineno, prev.end_col_offset)
         start = curr.start if isinstance(curr, self.tok_cls) else (curr.lineno, curr.col_offset)
         return end == start
@@ -1023,7 +1023,7 @@ class Parser:
         invalid_target = self.get_invalid_target(target, node)
 
         if invalid_target is None:
-            return None
+            return
 
         if target in (Target.STAR_TARGETS, Target.FOR_TARGETS):
             msg = f"cannot assign to {self.get_expr_name(invalid_target)}"

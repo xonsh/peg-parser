@@ -598,8 +598,7 @@ def get_next_token(lexer: Lexer, line: str, idx: int, mode: Mode) -> tuple[Token
 
 
 def lex_one_line(lexer: Lexer, line: str, mode: Mode):
-    if line.endswith("\r"):
-        line = line[:-1]
+    line = line.removesuffix("\r")
 
     idx = 0
     indent_level = 0

@@ -9,7 +9,7 @@ class Repeat:
 
 
 class GrammarNode:
-    __slots__ = ("idx", "id", "kind", "repeat", "token", "father", "children", "epsilonSet", "nextSet")
+    __slots__ = ("children", "epsilonSet", "father", "id", "idx", "kind", "nextSet", "repeat", "token")
 
     def __init__(self, idx, nid, kind, repeat, token):
         self.idx = idx
@@ -27,7 +27,7 @@ class GrammarNode:
 
 
 class Grammar:
-    __slots__ = ("token", "rootNode", "firstSet")
+    __slots__ = ("firstSet", "rootNode", "token")
 
     def __init__(self, token, rootNode, firstSet):
         self.token = token
