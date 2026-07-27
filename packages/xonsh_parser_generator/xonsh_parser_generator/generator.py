@@ -389,9 +389,7 @@ class XonshParserGenerator(PythonParserGenerator):
             else:
                 l_bp, r_bp = prec * 2 + 1, prec * 2
             action_lambda = f"lambda self, {op_info['left_var']}, {op_info['right_var']}, _lnum, _col: {op_info['action']}"
-            table_lines.append(
-                f"    {op_info['op']!r}: ({l_bp}, {r_bp}, 'infix', {action_lambda}),"
-            )
+            table_lines.append(f"    {op_info['op']!r}: ({l_bp}, {r_bp}, 'infix', {action_lambda}),")
         table_lines.append("}")
         self.pratt_tables[node.name] = "\n".join(table_lines)
 

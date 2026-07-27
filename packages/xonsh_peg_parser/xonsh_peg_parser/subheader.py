@@ -115,15 +115,16 @@ def memoize[F: Callable[..., Any]](method: F) -> F:
         mark = self._tokenizer._index
         # Fast path: cache hit, and not verbose.
         cache = self._caches[method_id]
-        if mark in cache and not self._verbose:
-            tree, endmark = cache[mark]
+        res = cache.get(mark)
+        if res is not None and not self._verbose:
+            tree, endmark = res
             self._tokenizer._index = endmark
             return tree
         # Slow path: no cache hit, or verbose.
         verbose, argsr, fill = self._verbose, "", ""
         if verbose:
             fill = "  " * self._level
-        if mark not in cache:
+        if res is None:
             if verbose:
                 print(f"{fill}{method_name}({argsr}) ... (looking at {self.showpeek()})")
                 self._level += 1
@@ -134,7 +135,7 @@ def memoize[F: Callable[..., Any]](method: F) -> F:
             endmark = self._tokenizer._index
             cache[mark] = tree, endmark
         else:
-            tree, endmark = cache[mark]
+            tree, endmark = res
             if verbose:
                 print(f"{fill}{method_name}({argsr}) -> {tree!s:.200}")
             self._tokenizer._index = endmark
@@ -154,8 +155,9 @@ def memoize_left_rec[P: "Parser", T](method: Callable[[P], T | None]) -> Callabl
         mark = self._tokenizer._index
         # Fast path: cache hit, and not verbose.
         cache = self._caches[method_id]
-        if mark in cache and not self._verbose:
-            tree, endmark = cache[mark]
+        res = cache.get(mark)
+        if res is not None and not self._verbose:
+            tree, endmark = res
             self._tokenizer._index = endmark
             return tree
         # Slow path: no cache hit, or verbose.
@@ -409,11 +411,7 @@ class Parser:
         """Handle sequence of alts that don't have action associated with them."""
         mark = self._tokenizer._index
         for arg in alt:
-            if isinstance(arg, tuple):
-                method, *args = arg
-                res = method(*args)
-            else:
-                res = arg()
+            res = arg[0](*arg[1:]) if isinstance(arg, tuple) else arg()
             if res:
                 return res
             self._tokenizer._index = mark
