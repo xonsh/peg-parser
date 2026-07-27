@@ -6,14 +6,14 @@ import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, ParamSpec, Protocol, TypedDict, TypeVar, cast
 
-from peg_parser.tokenizer import Mark, Tokenizer
+from .tokenizer import Mark, Tokenizer
 
 if TYPE_CHECKING:
     # see - https://github.com/python/mypy/blob/master/mypy/typeshed/stdlib/_ast.pyi
     from collections.abc import Iterator
     from pathlib import Path
 
-    from peg_parser.tokenize import TokenInfo
+    from .tokenize import TokenInfo
 
     FC = TypeVar("FC", bound=ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
 

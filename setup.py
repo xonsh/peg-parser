@@ -40,10 +40,10 @@ if os.environ.get("COMPILE_WITH_MYPYC"):
 
     options["ext_modules"] = mypycify(
         [
-            "peg_parser/tokenize.py",
-            "peg_parser/tokenizer.py",
-            "peg_parser/subheader.py",
-            "peg_parser/parser.py",
+            "packages/xonsh_peg_parser/xonsh_peg_parser/tokenize.py",
+            "packages/xonsh_peg_parser/xonsh_peg_parser/tokenizer.py",
+            "packages/xonsh_peg_parser/xonsh_peg_parser/subheader.py",
+            "packages/xonsh_peg_parser/xonsh_peg_parser/parser.py",
         ]
     )
 

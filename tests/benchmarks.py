@@ -19,7 +19,7 @@ class BaseParser:
 
 class PegenParser(BaseParser):
     def __init__(self):
-        from peg_parser.parser import XonshParser
+        from xonsh_peg_parser.parser import XonshParser
 
         self.parser = XonshParser
 
@@ -32,7 +32,7 @@ class PegenParser(BaseParser):
 
 # class PegenRustParser(BaseParser):
 #     def __init__(self):
-#         from peg_parser.parser import XonshParser
+#         from xonsh_peg_parser.parser import XonshParser
 #
 #         self.parser = XonshParser
 #
@@ -134,5 +134,5 @@ def test_small_string(benchmark, parser):
 
 @pytest.mark.benchmark(group="large-file")
 def test_large_file(benchmark, parser):
-    file = Path(__file__).parent.parent / "peg_parser" / "parser.py"
+    file = Path(__file__).parent.parent / "packages" / "xonsh_peg_parser" / "xonsh_peg_parser" / "parser.py"
     benchmark(parser.parse_file, file)

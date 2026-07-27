@@ -10,8 +10,8 @@ import itertools
 import sys
 from typing import Any, Optional, Union, List, Tuple, NoReturn, cast
 
-from peg_parser.subheader import Del, Load, Parser, Store, Target, logger, memoize, memoize_left_rec, Node
-from peg_parser.tokenize import TokenInfo
+from xonsh_peg_parser.subheader import Del, Load, Parser, Store, Target, logger, memoize, memoize_left_rec, Node
+from xonsh_peg_parser.tokenize import TokenInfo
 '''
 
 @trailer''

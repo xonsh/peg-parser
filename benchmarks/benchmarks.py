@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from tests.benchmarks import BaseParser
 
 small_string = "print(1)"
-file = Path(__file__).parent.parent / "peg_parser" / "parser.py"
+file = Path(__file__).parent.parent / "packages" / "xonsh_peg_parser" / "xonsh_peg_parser" / "parser.py"
 
 
 
@@ -60,5 +60,5 @@ class TrackSuite:
 
 def timeraw_import_parser():
     return """
-    from peg_parser.parser import XonshParser
+    from xonsh_peg_parser.parser import XonshParser
     """

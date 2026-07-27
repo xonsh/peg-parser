@@ -36,7 +36,7 @@ def _winnow_lex_input(inp: str) -> list[TokenInfo]:
 
 
 def _py_lex_input(inp: str) -> list[TokenInfo]:
-    from peg_parser.tokenizer import Tokenizer
+    from xonsh_peg_parser.tokenizer import Tokenizer
 
     tokenizer = Tokenizer(io.StringIO(inp).readline)
     tokens = []
@@ -68,7 +68,7 @@ def _lexer(request):
 
 
 def build_parser(name: str):
-    from peg_parser import parser
+    from xonsh_peg_parser import parser
 
     return getattr(parser, name)
 

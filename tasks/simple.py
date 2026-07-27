@@ -44,7 +44,7 @@ def main():
     #   rss         :         19 MiB
     #   vms         :     401474 MiB
     #   maxrss      :         19 MiB
-    from peg_parser.parser import XonshParser
+    from xonsh_peg_parser.parser import XonshParser
 
     src_txt = "print(1)"
     ast = XonshParser.parse_string(src_txt, mode="exec")
@@ -54,9 +54,9 @@ def main():
 def parse_large_file():
     from pathlib import Path
 
-    from peg_parser.parser import XonshParser
+    from xonsh_peg_parser.parser import XonshParser
 
-    file = Path(__file__).parent.parent / "peg_parser" / "parser.py"
+    file = Path(__file__).parent.parent / "packages" / "xonsh_peg_parser" / "xonsh_peg_parser" / "parser.py"
     parser = XonshParser
     parser.parse_file(file)
 

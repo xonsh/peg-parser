@@ -3,10 +3,20 @@ from __future__ import annotations
 import ast
 import itertools
 import sys
-from typing import Any, NoReturn, cast
+from typing import Any, cast
 
-from peg_parser.subheader import Del, Load, Node, Parser, Store, Target, logger, memoize, memoize_left_rec
-from peg_parser.tokenize import TokenInfo
+from xonsh_peg_parser.subheader import (
+    Del,
+    Load,
+    Node,
+    Parser,
+    Store,
+    Target,
+    logger,
+    memoize,
+    memoize_left_rec,
+)
+from xonsh_peg_parser.tokenize import TokenInfo
 
 
 # Keywords and soft keywords are listed at the end of the parser definition.
@@ -3480,7 +3490,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_arguments(self) -> NoReturn | None:
+    def invalid_arguments(self) -> None:
         # invalid_arguments: args ',' '*' | expression for_if_clauses ',' [args | expression for_if_clauses] | NAME '=' expression for_if_clauses | [(args ',')] NAME '=' &(',' | ')') | args for_if_clauses | args ',' expression for_if_clauses | args ',' args
         mark = self._mark()
         if (a := self.args()) and (self.expect(",")) and (self.expect("*")):
@@ -3543,10 +3553,9 @@ class XonshParser(Parser):
                 else "positional argument follows keyword argument"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_kwarg(self) -> NoReturn | None:
+    def invalid_kwarg(self) -> None:
         # invalid_kwarg: ('True' | 'False' | 'None') '=' | NAME '=' expression for_if_clauses | !(NAME '=') expression '=' | '**' expression '=' expression
         mark = self._mark()
         if (a := self._tmp_50()) and (b := self.expect("=")):
@@ -3575,7 +3584,6 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_range("cannot assign to keyword argument unpacking", a3, b3)
         self._reset(mark)
-        return None
 
     @memoize
     def expression_without_invalid(self) -> Node | Any | None:
@@ -3621,7 +3629,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_expression(self) -> NoReturn | None:
+    def invalid_expression(self) -> None:
         # invalid_expression: !(NAME STRING | SOFT_KEYWORD) disjunction expression_without_invalid | disjunction 'if' disjunction !('else' | ':') | 'lambda' lambda_params? ':' &(FSTRING_MIDDLE | fstring_replacement_field)
         mark = self._mark()
         if (
@@ -3651,10 +3659,9 @@ class XonshParser(Parser):
                 "f-string: lambda expressions are not allowed without parentheses", a2, b2
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_named_expression(self) -> NoReturn | None:
+    def invalid_named_expression(self) -> None:
         # invalid_named_expression: expression ':=' expression | NAME '=' bitwise_or !('=' | ':=') | !(plist | ptuple | genexp | 'True' | 'None' | 'False') bitwise_or '=' bitwise_or !('=' | ':=')
         mark = self._mark()
         if (a := self.expression()) and (self.expect(":=")) and (self.expression()):
@@ -3694,7 +3701,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_assignment(self) -> NoReturn | None:
+    def invalid_assignment(self) -> None:
         # invalid_assignment: invalid_ann_assign_target ':' expression | star_named_expression ',' star_named_expressions* ':' expression | expression ':' expression | ((star_targets '='))* star_expressions '=' | ((star_targets '='))* yield_expr '=' | star_expressions augassign annotated_rhs
         mark = self._mark()
         if (
@@ -3730,7 +3737,6 @@ class XonshParser(Parser):
                 f"'{self.get_expr_name(a_5)}' is an illegal expression for augmented assignment", a_5
             )
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_ann_assign_target(self) -> Node | None:
@@ -3753,25 +3759,23 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_del_stmt(self) -> NoReturn | None:
+    def invalid_del_stmt(self) -> None:
         # invalid_del_stmt: 'del' star_expressions
         mark = self._mark()
         if (self.expect("del")) and (a := self.star_expressions()):
             self.raise_syntax_error_invalid_target(Target.DEL_TARGETS, a)
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_block(self) -> NoReturn | None:
+    def invalid_block(self) -> None:
         # invalid_block: NEWLINE !INDENT
         mark = self._mark()
         if (self.token("NEWLINE")) and (self.negative_lookahead(self.token, "INDENT")):
             self.raise_indentation_error("expected an indented block")
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_comprehension(self) -> NoReturn | None:
+    def invalid_comprehension(self) -> None:
         # invalid_comprehension: ('[' | '(' | '{') starred_expression for_if_clauses | ('[' | '{') star_named_expression ',' star_named_expressions for_if_clauses | ('[' | '{') star_named_expression ',' for_if_clauses
         mark = self._mark()
         if (self._tmp_60()) and (a1 := self.starred_expression()) and (self.for_if_clauses()):
@@ -3798,10 +3802,9 @@ class XonshParser(Parser):
                 "did you forget parentheses around the comprehension target?", a_1, b_1
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_dict_comprehension(self) -> NoReturn | None:
+    def invalid_dict_comprehension(self) -> None:
         # invalid_dict_comprehension: '{' '**' bitwise_or for_if_clauses '}'
         mark = self._mark()
         if (
@@ -3813,10 +3816,9 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_location("dict unpacking cannot be used in dict comprehension", a)
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_parameters(self) -> NoReturn | None:
+    def invalid_parameters(self) -> None:
         # invalid_parameters: "/" ',' | (slash_no_default | slash_with_default) param_maybe_default* '/' | slash_no_default? param_no_default* invalid_parameters_helper param_no_default | param_no_default* '(' param_no_default+ ','? ')' | [(slash_no_default | slash_with_default)] param_maybe_default* '*' (',' | param_no_default) param_maybe_default* '/' | param_maybe_default+ '/' '*'
         mark = self._mark()
         if (a := self.expect("/")) and (self.expect(",")):
@@ -3858,7 +3860,6 @@ class XonshParser(Parser):
         if (self.repeated(self.param_maybe_default)) and (self.expect("/")) and (a5 := self.expect("*")):
             self.raise_syntax_error_known_location("expected comma between / and *", a5)
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_default(self) -> Any | None:
@@ -3921,7 +3922,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_lambda_parameters(self) -> NoReturn | None:
+    def invalid_lambda_parameters(self) -> None:
         # invalid_lambda_parameters: "/" ',' | (lambda_slash_no_default | lambda_slash_with_default) lambda_param_maybe_default* '/' | lambda_slash_no_default? lambda_param_no_default* invalid_lambda_parameters_helper lambda_param_no_default | lambda_param_no_default* '(' ','.lambda_param+ ','? ')' | [(lambda_slash_no_default | lambda_slash_with_default)] lambda_param_maybe_default* '*' (',' | lambda_param_no_default) lambda_param_maybe_default* '/' | lambda_param_maybe_default+ '/' '*'
         mark = self._mark()
         if (a := self.expect("/")) and (self.expect(",")):
@@ -3971,7 +3972,6 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_location("expected comma between / and *", a5)
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_lambda_parameters_helper(self) -> Any | None:
@@ -3986,7 +3986,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_lambda_star_etc(self) -> NoReturn | None:
+    def invalid_lambda_star_etc(self) -> None:
         # invalid_lambda_star_etc: '*' (':' | ',' (':' | '**')) | '*' lambda_param '=' | '*' (lambda_param_no_default | ',') lambda_param_maybe_default* '*' (lambda_param_no_default | ',')
         mark = self._mark()
         if (self.expect("*")) and (self._tmp_74()):
@@ -4004,7 +4004,6 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_location("* argument may appear only once", a_1)
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_lambda_kwds(self) -> Any | None:
@@ -4027,7 +4026,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_double_type_comments(self) -> NoReturn | None:
+    def invalid_double_type_comments(self) -> None:
         # invalid_double_type_comments: TYPE_COMMENT NEWLINE TYPE_COMMENT NEWLINE INDENT
         mark = self._mark()
         if (
@@ -4039,10 +4038,9 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error("Cannot have two type comments on def")
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_with_item(self) -> NoReturn | None:
+    def invalid_with_item(self) -> None:
         # invalid_with_item: expression 'as' expression &(',' | ')' | ':')
         mark = self._mark()
         if (
@@ -4053,19 +4051,17 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_invalid_target(Target.STAR_TARGETS, a)
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_for_target(self) -> NoReturn | None:
+    def invalid_for_target(self) -> None:
         # invalid_for_target: 'async'? 'for' star_expressions
         mark = self._mark()
         if (self.expect("async"),) and (self.expect("for")) and (a := self.star_expressions()):
             self.raise_syntax_error_invalid_target(Target.FOR_TARGETS, a)
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_group(self) -> NoReturn | None:
+    def invalid_group(self) -> None:
         # invalid_group: '(' starred_expression ')' | '(' '**' expression ')'
         mark = self._mark()
         if (self.expect("(")) and (a := self.starred_expression()) and (self.expect(")")):
@@ -4074,7 +4070,6 @@ class XonshParser(Parser):
         if (self.expect("(")) and (b := self.expect("**")) and (self.expression()) and (self.expect(")")):
             self.raise_syntax_error_known_location("cannot use double starred expression here", b)
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_import(self) -> Any | None:
@@ -4091,16 +4086,15 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_import_from_targets(self) -> NoReturn | None:
+    def invalid_import_from_targets(self) -> None:
         # invalid_import_from_targets: import_from_as_names ',' NEWLINE
         mark = self._mark()
         if (self.import_from_as_names()) and (self.expect(",")) and (self.token("NEWLINE")):
             self.raise_syntax_error("trailing comma not allowed without surrounding parentheses")
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_with_stmt(self) -> NoReturn | None:
+    def invalid_with_stmt(self) -> None:
         # invalid_with_stmt: 'async'? 'with' ','.(expression ['as' star_target])+ &&':' | 'async'? 'with' '(' ','.(expressions ['as' star_target])+ ','? ')' &&':'
         mark = self._mark()
         if (
@@ -4109,7 +4103,7 @@ class XonshParser(Parser):
             and (self.gathered(self._tmp_79, self.expect, ","))
             and (self.expect_forced(self.expect(":"), "':'"))
         ):
-            return None
+            return
         self._reset(mark)
         if (
             (self.expect("async"),)
@@ -4120,12 +4114,12 @@ class XonshParser(Parser):
             and (self.expect(")"))
             and (self.expect_forced(self.expect(":"), "':'"))
         ):
-            return None
+            return
         self._reset(mark)
-        return None
+        return
 
     @memoize
-    def invalid_with_stmt_indent(self) -> NoReturn | None:
+    def invalid_with_stmt_indent(self) -> None:
         # invalid_with_stmt_indent: 'async'? 'with' ','.(expression ['as' star_target])+ ':' NEWLINE !INDENT | 'async'? 'with' '(' ','.(expressions ['as' star_target])+ ','? ')' ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4155,10 +4149,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'with' statement on line {a_1.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_try_stmt(self) -> NoReturn | None:
+    def invalid_try_stmt(self) -> None:
         # invalid_try_stmt: 'try' ':' NEWLINE !INDENT | 'try' ':' block !('except' | 'finally') | 'try' ':' block* except_block+ 'except' '*' expression ['as' NAME] ':' | 'try' ':' block* except_star_block+ 'except' [expression ['as' NAME]] ':'
         mark = self._mark()
         if (
@@ -4207,10 +4200,9 @@ class XonshParser(Parser):
                 "cannot have both 'except' and 'except*' on the same 'try'", a_2
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_except_stmt(self) -> NoReturn | None:
+    def invalid_except_stmt(self) -> None:
         # invalid_except_stmt: 'except' '*'? expression ',' expressions ['as' NAME] ':' | 'except' '*'? expression ['as' NAME] NEWLINE | 'except' '*'? NEWLINE | 'except' '*' (NEWLINE | ':')
         mark = self._mark()
         if (
@@ -4239,10 +4231,9 @@ class XonshParser(Parser):
         if (self.expect("except")) and (self.expect("*")) and (self._tmp_88()):
             self.raise_syntax_error("expected one or more exception types")
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_finally_stmt(self) -> NoReturn | None:
+    def invalid_finally_stmt(self) -> None:
         # invalid_finally_stmt: 'finally' ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4255,10 +4246,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'finally' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_except_stmt_indent(self) -> NoReturn | None:
+    def invalid_except_stmt_indent(self) -> None:
         # invalid_except_stmt_indent: 'except' expression ['as' NAME] ':' NEWLINE !INDENT | 'except' ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4283,10 +4273,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'except' statement on line {a_1.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_except_star_stmt_indent(self) -> NoReturn | None:
+    def invalid_except_star_stmt_indent(self) -> None:
         # invalid_except_star_stmt_indent: 'except' '*' expression ['as' NAME] ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4302,10 +4291,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'except*' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_match_stmt(self) -> NoReturn | None:
+    def invalid_match_stmt(self) -> None:
         # invalid_match_stmt: "match" subject_expr !':' | "match" subject_expr ':' NEWLINE !INDENT
         mark = self._mark()
         if (self.expect("match")) and (self.subject_expr()) and (self.negative_lookahead(self.expect, ":")):
@@ -4322,10 +4310,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'match' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_case_block(self) -> NoReturn | None:
+    def invalid_case_block(self) -> None:
         # invalid_case_block: "case" patterns guard? !':' | "case" patterns guard? ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4348,10 +4335,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'case' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_as_pattern(self) -> NoReturn | None:
+    def invalid_as_pattern(self) -> None:
         # invalid_as_pattern: or_pattern 'as' "_" | or_pattern 'as' !NAME expression
         mark = self._mark()
         if (self.or_pattern()) and (self.expect("as")) and (a := self.expect("_")):
@@ -4365,10 +4351,9 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_location("invalid pattern target", a1)
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_class_pattern(self) -> NoReturn | None:
+    def invalid_class_pattern(self) -> None:
         # invalid_class_pattern: name_or_attr '(' invalid_class_argument_pattern
         mark = self._mark()
         if (
@@ -4379,7 +4364,6 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_known_range("positional patterns follow keyword patterns", a[0], a[-1])
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_class_argument_pattern(self) -> Any | None:
@@ -4396,7 +4380,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_if_stmt(self) -> NoReturn | None:
+    def invalid_if_stmt(self) -> None:
         # invalid_if_stmt: 'if' named_expression NEWLINE | 'if' named_expression ':' NEWLINE !INDENT
         mark = self._mark()
         if (self.expect("if")) and (self.named_expression()) and (self.token("NEWLINE")):
@@ -4413,10 +4397,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'if' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_elif_stmt(self) -> NoReturn | None:
+    def invalid_elif_stmt(self) -> None:
         # invalid_elif_stmt: 'elif' named_expression NEWLINE | 'elif' named_expression ':' NEWLINE !INDENT
         mark = self._mark()
         if (self.expect("elif")) and (self.named_expression()) and (self.token("NEWLINE")):
@@ -4433,10 +4416,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'elif' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_else_stmt(self) -> NoReturn | None:
+    def invalid_else_stmt(self) -> None:
         # invalid_else_stmt: 'else' ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4449,10 +4431,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'else' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_while_stmt(self) -> NoReturn | None:
+    def invalid_while_stmt(self) -> None:
         # invalid_while_stmt: 'while' named_expression NEWLINE | 'while' named_expression ':' NEWLINE !INDENT
         mark = self._mark()
         if (self.expect("while")) and (self.named_expression()) and (self.token("NEWLINE")):
@@ -4469,10 +4450,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'while' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_for_stmt(self) -> NoReturn | None:
+    def invalid_for_stmt(self) -> None:
         # invalid_for_stmt: 'async'? 'for' star_targets 'in' star_expressions NEWLINE | 'async'? 'for' star_targets 'in' star_expressions ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4499,10 +4479,9 @@ class XonshParser(Parser):
                 f"expected an indented block after 'for' statement on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_def_raw(self) -> NoReturn | None:
+    def invalid_def_raw(self) -> None:
         # invalid_def_raw: 'async'? 'def' NAME type_params? '(' params? ')' return_expr? ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4522,10 +4501,9 @@ class XonshParser(Parser):
                 f"expected an indented block after function definition on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_class_def_raw(self) -> NoReturn | None:
+    def invalid_class_def_raw(self) -> None:
         # invalid_class_def_raw: 'class' NAME type_params? ['(' arguments? ')'] NEWLINE | 'class' NAME type_params? ['(' arguments? ')'] ':' NEWLINE !INDENT
         mark = self._mark()
         if (
@@ -4550,10 +4528,9 @@ class XonshParser(Parser):
                 f"expected an indented block after class definition on line {a.start[0]}"
             )
         self._reset(mark)
-        return None
 
     @memoize
-    def invalid_double_starred_kvpairs(self) -> NoReturn | None:
+    def invalid_double_starred_kvpairs(self) -> None:
         # invalid_double_starred_kvpairs: ','.double_starred_kvpair+ ',' invalid_kvpair | expression ':' '*' bitwise_or | expression ':' &('}' | ',')
         mark = self._mark()
         if (
@@ -4562,7 +4539,7 @@ class XonshParser(Parser):
             and (self.expect(","))
             and (self.invalid_kvpair())
         ):
-            return None
+            return
         self._reset(mark)
         if (self.expression()) and (self.expect(":")) and (a := self.expect("*")) and (self.bitwise_or()):
             self.raise_syntax_error_starting_from("cannot use a starred expression in a dictionary value", a)
@@ -4570,10 +4547,10 @@ class XonshParser(Parser):
         if (self.expression()) and (a_1 := self.expect(":")) and (self.positive_lookahead(self._tmp_94)):
             self.raise_syntax_error_known_location("expression expected after dictionary key and ':'", a_1)
         self._reset(mark)
-        return None
+        return
 
     @memoize
-    def invalid_kvpair(self) -> NoReturn | None:
+    def invalid_kvpair(self) -> None:
         # invalid_kvpair: expression !(':') | expression ':' '*' bitwise_or | expression ':' &('}' | ',') | expression ':'
         mark = self._mark()
         if (a := self.expression()) and (self.negative_lookahead(self.expect, ":")):
@@ -4592,7 +4569,6 @@ class XonshParser(Parser):
         if (self.expression()) and (a3 := self.expect(":")):
             self.raise_syntax_error_known_location("expression expected after dictionary key and ':'", a3)
         self._reset(mark)
-        return None
 
     @memoize
     def invalid_starred_expression(self) -> Any | None:
@@ -4609,7 +4585,7 @@ class XonshParser(Parser):
         return None
 
     @memoize
-    def invalid_replacement_field(self) -> NoReturn | None:
+    def invalid_replacement_field(self) -> None:
         # invalid_replacement_field: '{' '=' | '{' '!' | '{' ':' | '{' '}' | '{' !annotated_rhs | '{' annotated_rhs !('=' | '!' | ':' | '}') | '{' annotated_rhs '=' !('!' | ':' | '}') | '{' annotated_rhs '='? invalid_conversion_character | '{' annotated_rhs '='? ['!' NAME] !(':' | '}') | '{' annotated_rhs '='? ['!' NAME] ':' fstring_format_spec* !'}' | '{' annotated_rhs '='? ['!' NAME] !'}'
         mark = self._mark()
         if (self.expect("{")) and (a := self.expect("=")):
@@ -4645,7 +4621,7 @@ class XonshParser(Parser):
             and (self.expect("="),)
             and (self.invalid_conversion_character())
         ):
-            return None
+            return
         self._reset(mark)
         if (
             (self.expect("{"))
@@ -4676,10 +4652,10 @@ class XonshParser(Parser):
         ):
             self.raise_syntax_error_on_next_token("f-string: expecting '}'")
         self._reset(mark)
-        return None
+        return
 
     @memoize
-    def invalid_conversion_character(self) -> NoReturn | None:
+    def invalid_conversion_character(self) -> None:
         # invalid_conversion_character: '!' &(':' | '}') | '!' !NAME
         mark = self._mark()
         if (self.expect("!")) and (self.positive_lookahead(self._tmp_99)):
@@ -4688,7 +4664,6 @@ class XonshParser(Parser):
         if (self.expect("!")) and (self.negative_lookahead(self.name)):
             self.raise_syntax_error_on_next_token("f-string: invalid conversion character")
         self._reset(mark)
-        return None
 
     @memoize
     def _tmp_1(self) -> Any | None:
