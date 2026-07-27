@@ -5373,85 +5373,85 @@ class XonshParser(Parser):
         "<<": (
             8,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.LShift(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.LShift(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         ">>": (
             8,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.RShift(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.RShift(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "//": (
             12,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.FloorDiv(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.FloorDiv(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "|": (
             2,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.BitOr(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.BitOr(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "^": (
             4,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.BitXor(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.BitXor(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "&": (
             6,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.BitAnd(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.BitAnd(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "+": (
             10,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.Add(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.Add(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "-": (
             10,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.Sub(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.Sub(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "*": (
             12,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.Mult(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.Mult(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "/": (
             12,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.Div(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.Div(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "%": (
             12,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.Mod(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.Mod(), right=y, **self.span(_lnum, _col)
+            ),
         ),
         "@": (
             12,
             "L",
-            lambda self, left, right, _lnum, _col: (
-                lambda x, y: ast.BinOp(left=x, op=ast.MatMult(), right=y, **self.span(_lnum, _col))
-            )(left, right),
+            lambda self, x, y, _lnum, _col: ast.BinOp(
+                left=x, op=ast.MatMult(), right=y, **self.span(_lnum, _col)
+            ),
         ),
     }

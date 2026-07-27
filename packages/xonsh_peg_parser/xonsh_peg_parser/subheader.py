@@ -428,24 +428,26 @@ class Parser:
         left = primary_fn()
         if left is None:
             return None
+        tok_buf = self._tokenizer
+        peek = tok_buf.peek
+        getnext = tok_buf.getnext
         while True:
-            mark = self._mark()
-            for op, (prec, assoc, action_fn) in op_table.items():
-                if self.expect(op):
-                    if prec >= min_bp:
-                        next_bp = prec + 1 if assoc == "L" else prec
-                        right = self.pratt_parse(primary_fn, op_table, next_bp)
-                        if right is None:
-                            self._reset(mark)
-                            return left
-                        _lnum, _col = left.lineno, left.col_offset
-                        left = action_fn(self, left, right, _lnum, _col)
-                        break
-                    else:
-                        self._reset(mark)
-                        return left
-            else:
+            tok = peek()
+            entry = op_table.get(tok.string)
+            if entry is None:
                 return left
+            prec, assoc, action_fn = entry
+            if prec < min_bp:
+                return left
+            mark = tok_buf._index
+            getnext()
+            next_bp = prec + 1 if assoc == "L" else prec
+            right = self.pratt_parse(primary_fn, op_table, next_bp)
+            if right is None:
+                tok_buf._index = mark
+                return left
+            _lnum, _col = left.lineno, left.col_offset
+            left = action_fn(self, left, right, _lnum, _col)
 
     def parse(self, rule: str, call_invalid_rules: bool = False) -> Node | Any | None:
         self.call_invalid_rules = call_invalid_rules
