@@ -18,7 +18,7 @@ def parse_invalid_syntax(
 ) -> None:
     # Check we obtain the expected error from Python
     try:
-        exec(source, {}, {})
+        exec(source, {}, {})  # noqa: S102
     except exc_cls as py_e:
         py_exc = py_e
     except Exception as py_e:

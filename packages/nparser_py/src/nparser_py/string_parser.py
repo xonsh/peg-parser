@@ -7,9 +7,9 @@ def decode_unicode_with_escapes(lexer: Any, s: str) -> str:
     # In a full translation we could catch these, but for now we just use the built-in decoder.
     try:
         return s.encode("utf-8").decode("unicode_escape")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         # For full emulation we might want to raise SyntaxError
-        raise SyntaxError(f"invalid escape sequence: {e}")
+        raise SyntaxError(f"invalid escape sequence: {e}")  # noqa: B904
 
 
 def decode_bytes_with_escapes(lexer: Any, s: str) -> str:
@@ -19,5 +19,5 @@ def decode_bytes_with_escapes(lexer: Any, s: str) -> str:
         # Nim returned a string. We'll decode using string_escape if py2 or unicode_escape.
         # 'unicode_escape' works for bytes-like content as well for \xNN escapes.
         return s.encode("utf-8").decode("unicode_escape")
-    except Exception as e:
-        raise SyntaxError(f"invalid escape sequence: {e}")
+    except Exception as e:  # noqa: BLE001
+        raise SyntaxError(f"invalid escape sequence: {e}")  # noqa: B904

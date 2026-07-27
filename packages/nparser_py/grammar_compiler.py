@@ -95,7 +95,7 @@ class Grammar:
                 assert b.repeat == Repeat.NONE
                 b.repeat = Repeat.STAR
             else:
-                assert False
+                raise AssertionError()
 
         if h is not None:
             result = GrammarNode("A")
@@ -177,7 +177,7 @@ class Grammar:
             elif a.kind in ("A", "F"):
                 return a
             else:
-                assert False
+                raise AssertionError()
 
     def matchG(self):
         if self.exhausted():
@@ -243,7 +243,7 @@ class Grammar:
                     res.add(father.children[idx + 1])
                     break
             else:
-                assert False
+                raise AssertionError()
         return res
 
     def gen_epsilon_set(self):
@@ -268,13 +268,13 @@ class Grammar:
             elif cur.kind == "a":
                 pass
             else:
-                assert False
+                raise AssertionError()
 
             if not cur.is_grammar_terminator():
                 for child in cur.children:
-                    to_visit.append(child)
+                    to_visit.append(child)  # noqa
 
-        collected = set([successGrammarNode])
+        collected = {successGrammarNode}
         for cur in all_node:
             if cur not in collected:
                 to_visit.append(cur)
@@ -295,7 +295,7 @@ class Grammar:
                     to_visit.append(n)
                     for c in n.epsilonSet:
                         if c not in collected:
-                            to_visit.append(c)
+                            to_visit.append(c)  # noqa: PERF401
 
         for n in all_node:
             to_exclude = {c for c in n.epsilonSet if c.kind in ("A", "F")}
@@ -324,7 +324,7 @@ class Grammar:
                 elif nxt.kind in ("a", "s"):
                     cur.nextSet.add(nxt)
                 else:
-                    assert False
+                    raise AssertionError()
 
 
 grammarSet = {}
@@ -453,21 +453,20 @@ def generate_python_code():
             }
         )
 
-    nodes_info = []
-    for n in global_nodes:
-        nodes_info.append(
-            {
-                "idx": node_to_global[n],
-                "id": n.id,
-                "kind": n.kind,
-                "repeat": n.repeat,
-                "token": n.token.name if n.token is not None else "None",
-                "father_idx": node_to_global[n.father] if n.father else "None",
-                "children_idxs": [node_to_global[c] for c in n.children],
-                "epsilon_set_idxs": [node_to_global[e] for e in n.epsilonSet],
-                "next_set_idxs": [node_to_global[nxt] for nxt in n.nextSet],
-            }
-        )
+    nodes_info = [
+        {
+            "idx": node_to_global[n],
+            "id": n.id,
+            "kind": n.kind,
+            "repeat": n.repeat,
+            "token": n.token.name if n.token is not None else "None",
+            "father_idx": node_to_global[n.father] if n.father else "None",
+            "children_idxs": [node_to_global[c] for c in n.children],
+            "epsilon_set_idxs": [node_to_global[e] for e in n.epsilonSet],
+            "next_set_idxs": [node_to_global[nxt] for nxt in n.nextSet],
+        }
+        for n in global_nodes
+    ]
 
     output = template.render(grammars=grammars_info, nodes=nodes_info)
 

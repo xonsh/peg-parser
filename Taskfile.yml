@@ -125,11 +125,6 @@ tasks:
     cmds:
       - uv run pytest tests/bench_lexer.py --benchmark-only --benchmark-autosave {{.CLI_ARGS}}
 
-  pytest-bench-plot:
-    desc: Generate an SVG histogram of all recorded benchmarks
-    cmds:
-      - pytest-benchmark compare .benchmarks/* --histogram history_plot
-
   pytest-bench-trend:
     desc: Generate a PNG trend chart of the PegenParser large file benchmark
     cmds:

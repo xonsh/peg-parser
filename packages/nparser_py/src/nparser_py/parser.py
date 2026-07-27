@@ -115,7 +115,7 @@ class ParseNode:
             elif gn.kind == "s":
                 pass
             else:
-                assert False, f"Grammar Node has kind {gn.kind}"
+                raise AssertionError(f"Grammar Node has kind {gn.kind}")
 
         if not new_gn_seq:
             return ParseStatus.Error

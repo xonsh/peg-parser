@@ -241,12 +241,11 @@ def lex_fstring_middle_or_middle_and_expr(
             if tok_mode.quote != c:
                 s += c
             else:
-                if not tok_mode.raw:
-                    if idx > 0 and line[idx - 1] == "\\":
-                        # In nim: s[^1] = c. In python string is immutable so s = s[:-1] + c
-                        s = s[:-1] + c
-                        idx += 1
-                        continue
+                if not tok_mode.raw and idx > 0 and line[idx - 1] == "\\":
+                    # In nim: s[^1] = c. In python string is immutable so s = s[:-1] + c
+                    s = s[:-1] + c
+                    idx += 1
+                    continue
                 if tok_mode.quote_size == 1:
                     idx += 1
                 else:
@@ -302,9 +301,8 @@ def lex_fstring_in_expr(
             if paren == 0 and bracket == 0 and braceCnt == 0:
                 add_token_node(lexer, ntok)
                 return lex_fstring_middle_or_middle_and_expr(lexer, line, idx, mode, tok_mode)
-        elif t == getattr(Token, "KW_lambda", None):
-            if paren == 0 and bracket == 0 and braceCnt == 0:
-                raise_syntax_error("lambda expressions are not allowed without parentheses", lexer, idx)
+        elif t == getattr(Token, "KW_lambda", None) and paren == 0 and bracket == 0 and braceCnt == 0:
+            raise_syntax_error("lambda expressions are not allowed without parentheses", lexer, idx)
 
         add_token_node(lexer, ntok)
 

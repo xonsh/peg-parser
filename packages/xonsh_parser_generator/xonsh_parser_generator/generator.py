@@ -278,7 +278,7 @@ class XonshParserGenerator(PythonParserGenerator):
 
                 tree = KeywordRenamer().visit(tree)
                 action = ast.unparse(tree)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
         if not action:
@@ -357,8 +357,8 @@ class XonshParserGenerator(PythonParserGenerator):
 
                                 tree = KeywordRenamer().visit(tree)
                                 action = ast.unparse(tree)
-                            except Exception:
-                                pass
+                            except Exception as ex:  # noqa: BLE001
+                                print(ex)
                     else:
                         action = f"[{left_item.name or 'left'}, {right_item.name or 'right'}]"
 

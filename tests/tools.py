@@ -3,11 +3,11 @@ def get_type(obj):
         return type(obj).__name__
 
     if isinstance(obj, (list, tuple)):
-        inner = set(get_type(i) for i in obj)
+        inner = {get_type(i) for i in obj}
         container = name(obj)
         return f"{container}[{'|'.join(inner)}]"
     elif isinstance(obj, dict):
-        inner = set(f"{k}: {get_type(v)}" for k, v in obj.items())
+        inner = {f"{k}: {get_type(v)}" for k, v in obj.items()}
         container = name(obj)
         return f"{container}[{'|'.join(inner)}]"
     return name(obj)

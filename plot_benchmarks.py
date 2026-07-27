@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import glob
 import json
 import sys
@@ -24,7 +23,7 @@ def get_benchmarks(pattern, test_name):
 
             try:
                 # Handle ISO format with Z or offsets
-                timestamp = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+                timestamp = datetime.fromisoformat(timestamp_str)
             except ValueError:
                 continue
 

@@ -37,7 +37,6 @@ def _verify_end_of_number(c: str, kind: str) -> tuple[bool, str]:
 
 def parse_number(s: str, idx: int) -> tuple[bool, str, int, str]:
     start = idx
-    msg = ""
 
     def cur_or(else_do=None):
         if idx < len(s):

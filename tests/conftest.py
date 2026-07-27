@@ -133,7 +133,7 @@ def parse_str(python_parse_str, get_tokens):
                     python_parse_str(text, verbose=True, mode=mode, py_version=py_version)
                 captured = stdout.getvalue()
                 log.info(captured)
-                log.error("Failed to parse: %s", e, exc_info=True)
+                log.exception("Failed to parse: %s")
                 session[0] += 1
             pytest.fail(str(e))
 
@@ -239,7 +239,7 @@ def check_xonsh_ast(parse_str, xsh):
         bytecode = compile(obs, "<test-xonsh-ast>", mode)
         xsh.env = xenv or {}
         locs["__xonsh__"] = xsh
-        exec(bytecode, {}, locs)
+        exec(bytecode, {}, locs)  # noqa: S102
         return obs
 
     return factory

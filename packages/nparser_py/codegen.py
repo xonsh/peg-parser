@@ -105,7 +105,7 @@ def generate():
 
     basic_token_strs = {t[0] for t in BASIC_TOKENS}
     reserve_name_set = {r for r in reserve_name_set if r not in basic_token_strs}
-    reserve_names_sorted = sorted(list(reserve_name_set))
+    reserve_names_sorted = sorted(reserve_name_set)
 
     enum_fields = []
     enum_fields.append(("NULLTOKEN", 0, "NULLTOKEN"))
