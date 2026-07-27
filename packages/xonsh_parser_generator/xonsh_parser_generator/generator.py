@@ -326,50 +326,73 @@ class XonshParserGenerator(PythonParserGenerator):
         for prec_idx, level_alts in enumerate(levels[:-1]):
             prec = prec_idx + 1
             for alt in level_alts:
-                # E.g. x=bitwise_or '|' y=bitwise_xor
-                if len(alt.items) >= 3:
+                action = alt.action
+                if action:
+                    if "LOCATIONS" in action:
+                        action = action.replace("LOCATIONS", self.location_formatting)
+                    if hasattr(self, "rename_map") and self.rename_map:
+                        try:
+                            tree = ast.parse(action, mode="eval")
+
+                            class KeywordRenamer(ast.NodeTransformer):
+                                def visit_Name(self_, n: ast.Name):
+                                    if n.id in self.rename_map:
+                                        return ast.copy_location(
+                                            ast.Name(id=self.rename_map[n.id], ctx=n.ctx), n
+                                        )
+                                    return n
+
+                            tree = KeywordRenamer().visit(tree)
+                            action = ast.unparse(tree)
+                        except Exception as ex:  # noqa: BLE001
+                            print(ex)
+
+                # Prefix operator check: e.g. 'not' a=expression or '+' a=expression
+                if (
+                    len(alt.items) == 2
+                    and isinstance(alt.items[0].item, StringLeaf)
+                    and (alt.items[1].item.value == node.name or alt.items[1].name is not None)
+                ):
+                    op_str = alt.items[0].item.value.strip("'\"")
+                    var_name = alt.items[1].name or "operand"
+                    if not action:
+                        action = f"[{op_str!r}, {var_name}]"
+                    operators.append(
+                        {
+                            "op": op_str,
+                            "prec": prec,
+                            "op_type": "prefix",
+                            "action": action,
+                            "var_name": var_name,
+                        }
+                    )
+                # Infix operator check: e.g. x=expression '+' y=expression or x=expression 'not' 'in' y=expression
+                elif len(alt.items) >= 3:
                     left_item = alt.items[0]
-                    op_item = alt.items[1]
-                    right_item = alt.items[2]
+                    right_item = alt.items[-1]
+                    op_items = alt.items[1:-1]
+                    op_str = " ".join(
+                        item.item.value.strip("'\"") for item in op_items if isinstance(item.item, StringLeaf)
+                    )
 
-                    op_str = op_item.item.value.strip("'\"")
-
-                    # Detect associativity
                     assoc = "L"
                     if right_item.item.value == node.name and left_item.item.value != node.name:
                         assoc = "R"
 
-                    action = alt.action
-                    if action:
-                        if "LOCATIONS" in action:
-                            action = action.replace("LOCATIONS", self.location_formatting)
-                        if hasattr(self, "rename_map") and self.rename_map:
-                            try:
-                                tree = ast.parse(action, mode="eval")
-
-                                class KeywordRenamer(ast.NodeTransformer):
-                                    def visit_Name(self_, n: ast.Name):
-                                        if n.id in self.rename_map:
-                                            return ast.copy_location(
-                                                ast.Name(id=self.rename_map[n.id], ctx=n.ctx), n
-                                            )
-                                        return n
-
-                                tree = KeywordRenamer().visit(tree)
-                                action = ast.unparse(tree)
-                            except Exception as ex:  # noqa: BLE001
-                                print(ex)
-                    else:
-                        action = f"[{left_item.name or 'left'}, {right_item.name or 'right'}]"
+                    left_var = left_item.name or "left"
+                    right_var = right_item.name or "right"
+                    if not action:
+                        action = f"[{left_var}, {right_var}]"
 
                     operators.append(
                         {
                             "op": op_str,
                             "prec": prec,
                             "assoc": assoc,
+                            "op_type": "infix",
                             "action": action,
-                            "left_var": left_item.name or "left",
-                            "right_var": right_item.name or "right",
+                            "left_var": left_var,
+                            "right_var": right_var,
                         }
                     )
 
@@ -379,17 +402,27 @@ class XonshParserGenerator(PythonParserGenerator):
         # Build table string
         table_lines = []
         table_lines.append(
-            f"_PRATT_TABLE_{node.name}: ClassVar[builtins.dict[str, tuple[int | None, int | None, str, Callable[..., Any]]]] = {{"
+            f"_PRATT_TABLE_{node.name}: ClassVar[builtins.dict[str, builtins.dict[str, tuple[int | None, int | None, str, Callable[..., Any]]]]] = {{"
         )
-        for op_info in operators:
+        prefix_ops = [op for op in operators if op["op_type"] == "prefix"]
+        infix_ops = [op for op in operators if op["op_type"] == "infix"]
+
+        table_lines.append("    'prefix': {")
+        for op_info in prefix_ops:
+            prec = op_info["prec"]
+            r_bp = prec * 2
+            action_lambda = f"lambda self, {op_info['var_name']}, _lnum, _col: {op_info['action']}"
+            table_lines.append(f"        {op_info['op']!r}: (None, {r_bp}, 'prefix', {action_lambda}),")
+        table_lines.append("    },")
+
+        table_lines.append("    'infix': {")
+        for op_info in infix_ops:
             prec = op_info["prec"]
             assoc = op_info["assoc"]
-            if assoc == "L":
-                l_bp, r_bp = prec * 2, prec * 2 + 1
-            else:
-                l_bp, r_bp = prec * 2 + 1, prec * 2
+            l_bp, r_bp = (prec * 2, prec * 2 + 1) if assoc == "L" else (prec * 2 + 1, prec * 2)
             action_lambda = f"lambda self, {op_info['left_var']}, {op_info['right_var']}, _lnum, _col: {op_info['action']}"
-            table_lines.append(f"    {op_info['op']!r}: ({l_bp}, {r_bp}, 'infix', {action_lambda}),")
+            table_lines.append(f"        {op_info['op']!r}: ({l_bp}, {r_bp}, 'infix', {action_lambda}),")
+        table_lines.append("    },")
         table_lines.append("}")
         self.pratt_tables[node.name] = "\n".join(table_lines)
 

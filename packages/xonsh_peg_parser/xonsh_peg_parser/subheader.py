@@ -420,26 +420,44 @@ class Parser:
     def pratt_parse(
         self,
         primary_fn: Callable[[], Any],
-        op_table: dict[str, tuple[int | None, int | None, str, Callable[..., Any]]],
+        op_tables: dict[str, dict[str, tuple[int | None, int | None, str, Callable[..., Any]]]],
         min_bp: int = 0,
     ) -> Any | None:
         tok_buf = self._tokenizer
         peek = tok_buf.peek
         getnext = tok_buf.getnext
 
+        prefix_table = op_tables.get("prefix", {})
+        infix_table = op_tables.get("infix", {})
+
+        def get_op_entry(
+            table: dict[str, tuple[int | None, int | None, str, Callable[..., Any]]],
+        ) -> tuple[tuple[int | None, int | None, str, Callable[..., Any]] | None, int]:
+            tok = peek()
+            tok_str = tok.string
+            idx = tok_buf._index
+            if (tok_str == "not" or tok_str == "is") and idx + 1 < len(tok_buf._tokens):
+                next_tok = tok_buf._tokens[idx + 1]
+                combo = f"{tok_str} {next_tok.string}"
+                if combo in table:
+                    return table[combo], 2
+            entry = table.get(tok_str)
+            return entry, 1
+
         # Prefix operator check
-        tok = peek()
-        entry = op_table.get(tok.string)
-        if entry is not None and entry[2] == "prefix":
+        entry, count = get_op_entry(prefix_table)
+        if entry is not None:
             _, r_bp, _, action_fn = entry
             assert r_bp is not None
             mark = tok_buf._index
-            getnext()
-            operand = self.pratt_parse(primary_fn, op_table, r_bp)
+            tok = peek()
+            for _ in range(count):
+                getnext()
+            operand = self.pratt_parse(primary_fn, op_tables, r_bp)
             if operand is None:
                 tok_buf._index = mark
                 return None
-            _lnum, _col = operand.lineno, operand.col_offset
+            _lnum, _col = tok.start
             left = action_fn(self, operand, _lnum, _col)
         else:
             left = primary_fn()
@@ -448,8 +466,7 @@ class Parser:
 
         # Infix and Postfix operators loop
         while True:
-            tok = peek()
-            entry = op_table.get(tok.string)
+            entry, count = get_op_entry(infix_table)
             if entry is None:
                 return left
 
@@ -458,14 +475,16 @@ class Parser:
                 return left
 
             if op_type == "postfix":
-                getnext()
+                for _ in range(count):
+                    getnext()
                 _lnum, _col = left.lineno, left.col_offset
                 left = action_fn(self, left, _lnum, _col)
             elif op_type == "infix":
                 assert r_bp is not None
                 mark = tok_buf._index
-                getnext()
-                right = self.pratt_parse(primary_fn, op_table, r_bp)
+                for _ in range(count):
+                    getnext()
+                right = self.pratt_parse(primary_fn, op_tables, r_bp)
                 if right is None:
                     tok_buf._index = mark
                     return left
@@ -932,6 +951,35 @@ class Parser:
             elif kind == "subscript":
                 node = ast.Subscript(value=node, slice=val, ctx=Load, **span_dict)
         return node
+
+    def fold_attr_suffixes(self, base_node: Any, attrs: list[tuple[str, tuple[int, int]]]) -> ast.Attribute:
+        node = base_node
+        for attr_name, end in attrs:
+            node = ast.Attribute(
+                value=node,
+                attr=attr_name,
+                ctx=Load,
+                lineno=base_node.lineno,
+                col_offset=base_node.col_offset,
+                end_lineno=end[0],
+                end_col_offset=end[1],
+            )
+        return node
+
+    def make_bool_op(self, op: ast.boolop, left: ast.expr, right: ast.expr, **locs: int) -> ast.BoolOp:
+        if isinstance(left, ast.BoolOp) and type(left.op) is type(op):
+            return ast.BoolOp(op=op, values=left.values + [right], **locs)
+        return ast.BoolOp(op=op, values=[left, right], **locs)
+
+    def make_compare(self, left: ast.expr, op: ast.cmpop, right: ast.expr, **locs: int) -> ast.Compare:
+        if isinstance(left, ast.Compare):
+            return ast.Compare(
+                left=left.left,
+                ops=left.ops + [op],
+                comparators=left.comparators + [right],
+                **locs,
+            )
+        return ast.Compare(left=left, ops=[op], comparators=[right], **locs)
 
     def handle_with_macro_start(self, a: ast.withitem, **locs: int) -> ast.With:
         macro_tok = self._tokenizer.consume_with_macro_params()

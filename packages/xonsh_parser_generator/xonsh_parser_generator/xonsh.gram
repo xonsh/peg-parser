@@ -12,7 +12,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, ClassVar, Dict, List, NoReturn, Optional, Tuple, Union, cast
 
-from xonsh_peg_parser.subheader import Del, Load, Parser, Store, Target, logger, memoize, memoize_left_rec, Node
+from xonsh_peg_parser.subheader import Del, Load, Parser, Store, Target, logger, memoize, Node
 from xonsh_peg_parser.tokenize import TokenInfo
 '''
 
@@ -189,8 +189,7 @@ dotted_as_names[List[ast.alias]]:
 dotted_as_name[ast.alias]:
     | a=dotted_name b=['as' z=NAME { z.string }] { ast.alias(name=a, asname=b, LOCATIONS) }
 dotted_name[str]:
-    | a=dotted_name '.' b=NAME { a + "." + b.string }
-    | a1=NAME { a1.string }
+    | a=NAME b=('.' x=NAME { x.string })* { ".".join([a.string] + (b or [])) }
 
 # COMPOUND STATEMENTS
 # ===================
@@ -589,9 +588,9 @@ value_pattern["ast.MatchValue"]:
     | attr=attr !('.' | '(' | '=') { ast.MatchValue(value=attr, LOCATIONS) }
 
 attr[ast.Attribute]:
-    | value=name_or_attr '.' attr=NAME {
-        ast.Attribute(value=value, attr=attr.string, ctx=Load, LOCATIONS)
-     }
+    | a=NAME b=('.' x=NAME { (x.string, x.end) })+ {
+        self.fold_attr_suffixes(ast.Name(id=a.string, ctx=Load, **a.loc()), b)
+      }
 
 name_or_attr:
     | attr
@@ -865,8 +864,11 @@ in_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'in' a=bitwise_or { (ast.In(), a) }
 isnot_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'is' 'not' a=bitwise_or { (ast.IsNot(), a) }
 is_bitwise_or[tuple[ast.cmpop, ast.expr]]: 'is' a=bitwise_or { (ast.Is(), a) }
 
-# Logical operators
-# -----------------
+# Logical operators & Pratt expression hierarchy
+# ---------------------------------------------
+
+factor[ast.expr]: bitwise_or
+power[ast.expr]: bitwise_or
 
 bitwise_or[ast.expr] (precedence):
     | x=bitwise_or '|' y=bitwise_or { ast.BinOp(left=x, op=ast.BitOr(), right=y, LOCATIONS) }
@@ -887,16 +889,12 @@ bitwise_or[ast.expr] (precedence):
     | x=bitwise_or '%' y=bitwise_or { ast.BinOp(left=x, op=ast.Mod(), right=y, LOCATIONS) }
     | x=bitwise_or '@' y=bitwise_or { ast.BinOp(left=x, op=ast.MatMult(), right=y, LOCATIONS) }
     | '--'
-    | factor
-
-factor[ast.expr] (memo):
-    | '+' a=factor { ast.UnaryOp(op=ast.UAdd(), operand=a, LOCATIONS) }
-    | '-' a=factor { ast.UnaryOp(op=ast.USub(), operand=a, LOCATIONS) }
-    | '~' a=factor { ast.UnaryOp(op=ast.Invert(), operand=a, LOCATIONS) }
-    | power
-
-power[ast.expr]:
-    | a=await_primary '**' b=factor { ast.BinOp(left=a, op=ast.Pow(), right=b, LOCATIONS) }
+    | '+' a=bitwise_or { ast.UnaryOp(op=ast.UAdd(), operand=a, LOCATIONS) }
+    | '-' a=bitwise_or { ast.UnaryOp(op=ast.USub(), operand=a, LOCATIONS) }
+    | '~' a=bitwise_or { ast.UnaryOp(op=ast.Invert(), operand=a, LOCATIONS) }
+    | '--'
+    | a=bitwise_or '**' b=bitwise_or { ast.BinOp(left=a, op=ast.Pow(), right=b, LOCATIONS) }
+    | '--'
     | await_primary
 
 # Primary elements
@@ -1281,19 +1279,14 @@ single_subscript_attribute_target:
     | a=t_primary '[' b=slices ']' !t_lookahead { ast.Subscript(value=a, slice=b, ctx=Store, LOCATIONS) }
 
 
-t_primary:
-    | a=t_primary '.' b=NAME &t_lookahead { ast.Attribute(value=a, attr=b.string, ctx=Load, LOCATIONS) }
-    | a=t_primary '[' b=slices ']' &t_lookahead { ast.Subscript(value=a, slice=b, ctx=Load, LOCATIONS) }
-    | a=t_primary b=genexp &t_lookahead { ast.Call(func=a, args=[b], keywords=[], LOCATIONS) }
-    | a=t_primary '(' b=[arguments] ')' &t_lookahead {
-        ast.Call(
-            func=a,
-            args=b[0] if b else [],
-            keywords=b[1] if b else [],
-            LOCATIONS,
-        )
-     }
-    | a=atom &t_lookahead { a }
+t_primary_suffix[tuple[str, Any, tuple[int, int]]]:
+    | '.' b=NAME &t_lookahead { ('attr', b.string, b.end) }
+    | '[' b=slices ']' &t_lookahead { ('subscript', b, self._tokenizer.get_last_non_whitespace_token().end) }
+    | b=genexp &t_lookahead { ('call_gen', b, self._tokenizer.get_last_non_whitespace_token().end) }
+    | '(' b=[arguments] ')' &t_lookahead { ('call', b, self._tokenizer.get_last_non_whitespace_token().end) }
+
+t_primary[ast.expr]:
+    | a=atom b=t_primary_suffix* { self.fold_primary_suffixes(a, b) }
 
 t_lookahead: '(' | '[' | '.'
 
