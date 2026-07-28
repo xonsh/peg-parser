@@ -26,7 +26,6 @@ from xonsh_peg_parser.tokenize import TokenInfo
 file[ast.Module]: a=[statements] ENDMARKER { ast.Module(body=a or [], type_ignores=[]) }
 interactive[ast.Interactive]: a=statement_newline { ast.Interactive(body=a) }
 eval[ast.Expression]: a=expressions NEWLINE* ENDMARKER { ast.Expression(body=a) }
-fstring[ast.expr]: star_expressions
 
 # GENERAL STATEMENTS
 # ==================
@@ -909,7 +908,6 @@ proc_cmd[ast.expr | TokenInfo]:
     | '@(' ~ a=(bare_genexp | expressions) ')' { self.proc_pyexpr(a, LOCATIONS) }
     | '@$(' ~ a=proc_cmds ')' { self.proc_inject(a, LOCATIONS) }
     | env_atom
-#    | help_atom
     | search_path
     | proc_macro_start ~ a=(cmd_group | any_cmd )* { self.proc_macro_arg(a, LOCATIONS) }
     | a=cmd_group { self.proc_macro_arg(a, LOCATIONS) }
@@ -922,7 +920,7 @@ cmd_name[TokenInfo]:
     | NAME
     | NUMBER
     | STRING
-    | !']' !')' !'}' OP
+    | !(']' | ')' | '}') OP
 
 any_cmd[TokenInfo]:
     | cmd_name
